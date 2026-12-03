@@ -22,6 +22,17 @@ ns.Scanner = Scanner
 local _dirty = {}
 
 local _cache = {}
+-- spellID -> spellbook section from the last spellbook scan
+local _spellCategory = {}
+
+-- Active racial abilities, every race and class variant; the spellbook keeps them on its General line.
+local RACIAL_SPELLS = {}
+for _, id in ipairs({
+    7744, 20549, 20572, 33697, 33702, 202719, 50613, 25046, 69179, 80483, 155145, 129597, 232633, 28730,
+    20594, 26297, 28880, 59543, 59545, 121093, 59544, 370626, 59547, 59548, 59542, 416250, 58984, 59752,
+    265221, 20589, 255654, 68992, 69070, 107079, 274738, 255647, 256948, 287712, 291944, 312411, 312924,
+    260364, 357214, 368970, 436344, 1237885, 20577, 68996, 69046, 312370,
+}) do RACIAL_SPELLS[id] = true end
 
 local ERROR_RING_MAX = 100
 local _errorRing     = {}
@@ -90,20 +101,28 @@ local function getSpellIcon(spellID)
     return nil
 end
 
+local learnedSlots = {}
 local function isSpellKnown(spellID)
     if not spellID then return false end
+    if learnedSlots[spellID] then return true end
     if C_SpellBook and C_SpellBook.IsSpellKnown
        and Enum and Enum.SpellBookSpellBank then
         local ok, k = pcall(C_SpellBook.IsSpellKnown, spellID,
                             Enum.SpellBookSpellBank.Player)
-        if ok then return k == true end
+        if ok and not issecretvalue(k) and k then return true end
     end
     if C_Spell and C_Spell.IsSpellKnown then
         local ok, k = pcall(C_Spell.IsSpellKnown, spellID)
-        if ok then return k == true end
+        if ok and not issecretvalue(k) and k then return true end
+    end
+    if C_SpellBook and C_SpellBook.FindSpellBookSlotForSpell then
+        local slot, bank = C_SpellBook.FindSpellBookSlotForSpell(spellID, true, true, false, false)
+        return slot ~= nil and bank == Enum.SpellBookSpellBank.Player
     end
     return false
 end
+
+Scanner.IsCandidateKnown = isSpellKnown
 
 local function isPassiveSpell(spellID)
     if not spellID then return false end
@@ -162,7 +181,14 @@ function Scanner:ScanCDM()
     return ok, total
 end
 
-function Scanner:ScanSpellBook()
+local function skillLineCategory(tabIdx, tabInfo)
+    local lines = Enum.SpellBookSkillLineIndex
+    if tabIdx == lines.Class then return "class" end
+    if tabIdx == lines.MainSpec or (tabInfo.specID or 0) > 0 then return "spec" end
+    return "general"
+end
+
+function Scanner:ScanSpellBook(silent)
     if InCombatLockdown() then
         _deferredScans.spellbook = true
         pushInfo("ScanSpellBook deferred (in combat)")
@@ -178,17 +204,23 @@ function Scanner:ScanSpellBook()
 
     local results = {}
     local count   = 0
+    wipe(_spellCategory)
+    wipe(learnedSlots)
 
     local numTabs = C_SpellBook.GetNumSpellBookSkillLines and C_SpellBook.GetNumSpellBookSkillLines() or 0
     for tabIdx = 1, numTabs do
         local tabInfo = C_SpellBook.GetSpellBookSkillLineInfo and C_SpellBook.GetSpellBookSkillLineInfo(tabIdx)
         if tabInfo then
-            if tabInfo.offSpecID == nil then
+            if not tabInfo.offSpecID or tabInfo.offSpecID == 0 then
+                -- Skill line 1 is General, the class line has no specID, the active spec line has one.
+                local category = skillLineCategory(tabIdx, tabInfo)
                 local offset    = tabInfo.itemIndexOffset or 0
                 local numSpells = tabInfo.numSpellBookItems or 0
                 for slotIdx = offset + 1, offset + numSpells do
-                    local ok, slotType, spellID = pcall(C_SpellBook.GetSpellBookItemType, slotIdx, Enum.SpellBookSpellBank.Player)
-                    if ok and slotType == Enum.SpellBookItemType.Spell and spellID then
+                    local ok, slotType, baseID, overrideID = pcall(C_SpellBook.GetSpellBookItemType, slotIdx, Enum.SpellBookSpellBank.Player)
+                    local spellID = overrideID or baseID
+                    local learned = slotType == Enum.SpellBookItemType.Spell
+                    if ok and spellID and (learned or slotType == Enum.SpellBookItemType.FutureSpell) then
                         local passive = false
                         if C_SpellBook.IsSpellBookItemPassive then
                             local okP, p = pcall(C_SpellBook.IsSpellBookItemPassive, slotIdx, Enum.SpellBookSpellBank.Player)
@@ -198,7 +230,12 @@ function Scanner:ScanSpellBook()
                             passive = isPassiveSpell(spellID)
                         end
                         if not passive then
-                            local known = isSpellKnown(spellID)
+                            local spellCategory = (RACIAL_SPELLS[spellID] or RACIAL_SPELLS[baseID]) and "racial" or category
+                            if learned then
+                                learnedSlots[spellID] = true
+                                if baseID then learnedSlots[baseID] = true end
+                            end
+                            local known = learned
                             local name  = getSpellName(spellID)
                             local icon  = getSpellIcon(spellID)
                             results[#results + 1] = {
@@ -208,7 +245,10 @@ function Scanner:ScanSpellBook()
                                 name    = name,
                                 icon    = icon,
                                 isKnown = known,
+                                category = spellCategory,
                             }
+                            _spellCategory[spellID] = spellCategory
+                            if baseID then _spellCategory[baseID] = spellCategory end
                             count = count + 1
                         end
                     end
@@ -217,13 +257,14 @@ function Scanner:ScanSpellBook()
         end
     end
 
+    _dirty["__spellbook"] = nil
     _cache["__spellbook"] = results
 
     local elapsed = math.floor((GetTime() - t0) * 1000 + 0.5)
     _perf.lastScanDurationMs = elapsed
     _lastSummary = ("SpellBook scan: %d spells  (%dms)"):format(count, elapsed)
     pushInfo("ScanSpellBook complete: " .. _lastSummary)
-    ns:Fire("SCANNER_CANDIDATES_UPDATED", "__spellbook")
+    if not silent then ns:Fire("SCANNER_CANDIDATES_UPDATED", "__spellbook") end
     return true, count
 end
 
@@ -263,6 +304,30 @@ function Scanner:ScanTrinkets()
     return ok, info
 end
 
+-- Spellbook section of a spell from the last scan: "spec", "class", "general", "racial" or nil.
+function Scanner:GetSpellCategory(spellID)
+    if (_dirty.__spellbook or not _cache.__spellbook) and not InCombatLockdown() then self:ScanSpellBook(true) end
+    if not spellID then return end
+    if RACIAL_SPELLS[spellID] then return "racial" end
+    local category = _spellCategory[spellID]
+    if category then return category end
+    local base = C_Spell.GetBaseSpell and C_Spell.GetBaseSpell(spellID)
+    if not issecretvalue(base) and base then
+        category = RACIAL_SPELLS[base] and "racial" or _spellCategory[base]
+    end
+    if not category and C_SpellBook.FindSpellBookSlotForSpell and not InCombatLockdown() then
+        local slot, bank = C_SpellBook.FindSpellBookSlotForSpell(spellID, true, true, true, false)
+        if slot and bank == Enum.SpellBookSpellBank.Player then
+            local item = C_SpellBook.GetSpellBookItemInfo(slot, bank)
+            local index = item and item.skillLineIndex
+            local line = index and C_SpellBook.GetSpellBookSkillLineInfo(index)
+            if line then category = skillLineCategory(index, line) end
+        end
+    end
+    _spellCategory[spellID] = category
+    return category
+end
+
 function Scanner:GetCandidates(container, filter)
     if not container then return {} end
     filter = filter or {}
@@ -270,8 +335,9 @@ function Scanner:GetCandidates(container, filter)
     local merged = {}
     local seen   = {}
 
-    local function addEntry(entry)
+    local function addEntry(entry, defaultSource)
         if not entry then return end
+        if filter.sourceTag and (entry.source or defaultSource) ~= filter.sourceTag then return end
         local key = ns.Bars.EntryKey(entry)
         if key and not seen[key] then
             seen[key] = true
@@ -285,7 +351,7 @@ function Scanner:GetCandidates(container, filter)
             local row  = rows[container]
             if row and row.candidates then
                 for _, entry in ipairs(row.candidates) do
-                    addEntry(entry)
+                    addEntry(entry, container == "Trinkets" and "trinket" or "cdm")
                 end
                 _perf.cacheHits = _perf.cacheHits + 1
             else
@@ -295,6 +361,7 @@ function Scanner:GetCandidates(container, filter)
     end
 
     if not filter.sourceTag or filter.sourceTag == "spellbook" then
+        if (_dirty.__spellbook or not _cache.__spellbook) and not InCombatLockdown() then self:ScanSpellBook(true) end
         local sb = _cache["__spellbook"] or {}
         for _, entry in ipairs(sb) do
             addEntry(entry)
@@ -308,7 +375,7 @@ function Scanner:GetCandidates(container, filter)
                 local trow = rows["Trinkets"]
                 if trow and trow.candidates then
                     for _, entry in ipairs(trow.candidates) do
-                        addEntry(entry)
+                        addEntry(entry, "trinket")
                     end
                 end
             end
@@ -340,33 +407,29 @@ function Scanner:GetCandidates(container, filter)
 
     local out = {}
     for _, entry in ipairs(merged) do
-        if filter.sourceTag and entry.source ~= filter.sourceTag then
+        if entry.type == "spell" and isPassiveSpell(entry.id) then
         else
-            if entry.type == "spell" and isPassiveSpell(entry.id) then
+            local known = not filter.knownOnly or entry.type == "item" or isSpellKnown(entry.id)
+            if filter.knownOnly and not known then
             else
-                local known = entry.type == "item" or entry.isKnown
-                if known == nil then known = isSpellKnown(entry.id) end
-                if filter.knownOnly and not known then
-                else
-                    local name = entry.name
-                    if not name and entry.type == "item" and C_Item and C_Item.GetItemNameByID then
-                        local ok, itemName = pcall(C_Item.GetItemNameByID, entry.id)
-                        if ok then name = itemName end
-                    elseif not name and entry.type == "spell" then
-                        name = getSpellName(entry.id)
-                    end
-                    local searchOk = true
-                    if filter.search and filter.search ~= "" then
-                        local lo = filter.search:lower()
-                        searchOk = (name or ""):lower():find(lo, 1, true) ~= nil
-                            or tostring(entry.id):find(lo, 1, true) ~= nil
-                    end
-                    if searchOk then
-                        local key = ns.Bars.EntryKey(entry)
-                        if filter.hideDisplayed and displayedSet[key] then
-                        else
-                            out[#out + 1] = entry
-                        end
+                local name = entry.name
+                if not name and entry.type == "item" and C_Item and C_Item.GetItemNameByID then
+                    local ok, itemName = pcall(C_Item.GetItemNameByID, entry.id)
+                    if ok then name = itemName end
+                elseif not name and entry.type == "spell" then
+                    name = getSpellName(entry.id)
+                end
+                local searchOk = true
+                if filter.search and filter.search ~= "" then
+                    local lo = filter.search:lower()
+                    searchOk = (name or ""):lower():find(lo, 1, true) ~= nil
+                        or tostring(entry.id):find(lo, 1, true) ~= nil
+                end
+                if searchOk then
+                    local key = ns.Bars.EntryKey(entry)
+                    if filter.hideDisplayed and displayedSet[key] then
+                    else
+                        out[#out + 1] = entry
                     end
                 end
             end
@@ -488,6 +551,7 @@ end)
 local _specScanScheduled = false
 local function scheduleSpecRescan()
     markAllDirty()
+    markDirty("__spellbook")
     if InCombatLockdown() then
         _deferredScans.cdm = true
         pushInfo("spec/CDM change while in combat -- deferred CDM rescan")
@@ -505,7 +569,9 @@ local function scheduleSpecRescan()
     end)
 end
 
-ns:RegisterEvent("PLAYER_SPECIALIZATION_CHANGED", scheduleSpecRescan)
+ns:RegisterEvent("PLAYER_SPECIALIZATION_CHANGED", function(_, unit)
+    if not unit or unit == "player" then scheduleSpecRescan() end
+end)
 pcall(ns.RegisterEvent, ns, "COOLDOWN_VIEWER_DATA_LOADED", scheduleSpecRescan)
 pcall(ns.RegisterEvent, ns, "TRAIT_CONFIG_UPDATED", scheduleSpecRescan)
 
@@ -518,50 +584,13 @@ local function refreshAllRowDisplays()
     end
 end
 
-local function revalidateSpellbookCacheKnown()
-    local sb = _cache["__spellbook"]
-    if not sb then return end
-    local changed = false
-    for i = 1, #sb do
-        local entry = sb[i]
-        if entry and entry.type == "spell" and entry.id then
-            local known = isSpellKnown(entry.id)
-            if entry.isKnown ~= known then
-                entry.isKnown = known
-                changed = true
-            end
-        end
-    end
-    if changed then
+ns:RegisterEvent("SPELLS_CHANGED", function()
+    markDirty("__spellbook")
+    refreshAllRowDisplays()
+    if ns.Options and ns.Options._isOpen and ns.Options:GetCurrentPage() == "cdmbars" then
         ns:Fire("SCANNER_CANDIDATES_UPDATED", "__spellbook")
     end
-end
-
-local _spellsChangedScheduled    = false
-local _combatRevalidateAt        = 0
-local SPELLS_CHANGED_COMBAT_GAP  = 2.0
-
-local function scheduleSpellsChangedRescan()
-    markDirty("__spellbook")
-    if _spellsChangedScheduled then return end
-    _spellsChangedScheduled = true
-    C_Timer.After(0, function()
-        _spellsChangedScheduled = false
-        if InCombatLockdown() then
-            _deferredScans.spellbook = true
-            local now = (GetTime and GetTime()) or 0
-            if (now - _combatRevalidateAt) >= SPELLS_CHANGED_COMBAT_GAP then
-                _combatRevalidateAt = now
-                revalidateSpellbookCacheKnown()
-            end
-            return
-        end
-        Scanner:ScanSpellBook()
-        refreshAllRowDisplays()
-    end)
-end
-
-ns:RegisterEvent("SPELLS_CHANGED", scheduleSpellsChangedRescan)
+end)
 
 local TRINKET_SLOT_SET = { [13] = true, [14] = true }
 

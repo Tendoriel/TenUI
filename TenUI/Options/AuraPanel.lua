@@ -26,6 +26,17 @@ local function getAuraProfile(spellID)
     return p.auras[spellID]
 end
 
+local function auraModuleSettings()
+    if ns.Auras and ns.Auras.profileRef then
+        return ns.Auras.profileRef
+    end
+    if not ns.savedVarsReady then return {} end
+    local p = ns:GetProfile()
+    p.modules = p.modules or {}
+    p.modules.Auras = p.modules.Auras or {}
+    return p.modules.Auras
+end
+
 local function getActiveAuras(containerKey)
     local displayType = containerKey
     local list
@@ -43,20 +54,25 @@ local function getActiveAuras(containerKey)
     end
     if type(list) ~= "table" then return {} end
 
+    local knownOnly = auraModuleSettings().showKnownOnly == true
     local result = {}
     for _, entry in ipairs(list) do
-        result[#result + 1] = {
-            cooldownID    = entry.cooldownID,
-            spellID       = entry.spellID,
-            stableEntryID = entry.stableEntryID,
-            label         = entry.label or entry.displayName or ("aura:?"),
-            source        = entry.source,
-            icon          = entry.displayIcon or entry.icon,
-            active        = entry.active,
-            isKnown       = entry.isKnown,
-            cdmTracked    = entry.cdmTracked,
-            displayEnabled = entry.displayEnabled,
-        }
+        if not (knownOnly and entry.isKnown == false) then
+            result[#result + 1] = {
+                cooldownID      = entry.cooldownID,
+                spellID         = entry.spellID,
+                stableEntryID   = entry.stableEntryID,
+                label           = entry.label or entry.displayName or ("aura:?"),
+                source          = entry.source,
+                icon            = entry.displayIcon or entry.icon,
+                active          = entry.active,
+                isKnown         = entry.isKnown,
+                cdmTracked      = entry.cdmTracked,
+                blizzardDisplay = entry.blizzardDisplay,
+                displayTarget   = entry.displayTarget,
+                displayEnabled  = entry.displayEnabled,
+            }
+        end
     end
     return result
 end
@@ -68,14 +84,16 @@ local _updateAuraPreview = nil
 local function makeRowCheck(C, row, initial, onToggle)
     local Theme = C.Theme
     local btn = CreateFrame("Button", nil, row)
-    btn:SetSize(16, 16)
+    btn:SetSize(18, 18)
     local bg = C.Rect(btn, "BACKGROUND", Theme.color.input)
     bg:SetAllPoints(btn)
     local border = C.Border(btn, Theme.color.lineSoft)
     local mark = btn:CreateTexture(nil, "ARTWORK")
     mark:SetPoint("TOPLEFT", btn, "TOPLEFT", 4, -4)
     mark:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -4, 4)
-    mark:SetColorTexture(unpack(Theme.color.violet))
+    mark:SetAllPoints(btn)
+    mark:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+    mark:SetVertexColor(unpack(Theme.color.violet))
     local checked = initial and true or false
     mark:SetShown(checked)
     function btn.GetChecked(self) return checked end
@@ -94,6 +112,20 @@ local function makeRowCheck(C, row, initial, onToggle)
     return btn
 end
 
+local function openBlizzardCDM()
+    if not ns.Auras then return end
+    local ok, reason = ns.Auras:OpenBlizzardCDMSettings()
+    if not ok then
+        local msg = "TenUI: Blizzard Cooldown Manager is unavailable."
+        if reason == "combat" then
+            msg = "TenUI: open Cooldown Manager after combat."
+        elseif reason == "restricted" then
+            msg = "TenUI: Cooldown Manager cannot be opened during an active encounter or Mythic+ run."
+        end
+        UIErrorsFrame:AddMessage(msg, 1, 0.4, 0.4)
+    end
+end
+
 local function rebuildAuraList()
     if not (_auraListFrame and ns.UI) then return end
     local C = ns.UI
@@ -104,7 +136,7 @@ local function rebuildAuraList()
     local previewItems = {}
     local respectCDM = ns.Auras and ns.Auras.GetRespectCDMHidden and ns.Auras:GetRespectCDMHidden()
     for _, aura in ipairs(auras) do
-        if aura.displayEnabled ~= false and (aura.cdmTracked ~= false or not respectCDM) then
+        if aura.displayEnabled ~= false and (aura.displayTarget ~= nil or aura.cdmTracked ~= false or not respectCDM) then
             previewItems[#previewItems + 1] = { spellID = aura.spellID, cooldownID = aura.cooldownID,
                 label = aura.label, texture = aura.icon, key = aura.stableEntryID }
         end
@@ -113,7 +145,7 @@ local function rebuildAuraList()
     if #auras == 0 then
         local note = C.Text(_auraListFrame, C.Fonts.small, Theme.color.textDim,
             "No auras in this category. Check the tracked lists in Blizzard Cooldown Manager.")
-        note:SetPoint("TOPLEFT", _auraListFrame, "TOPLEFT", 8, -8)
+        note:SetPoint("TOPLEFT", _auraListFrame, "TOPLEFT", 0, -8)
         _auraListFrame:SetHeight(32)
         if _relayoutAuraPage then _relayoutAuraPage() end
         return
@@ -132,8 +164,9 @@ local function rebuildAuraList()
         rowBg:SetAllPoints(row)
         rowBg:SetColorTexture(1, 1, 1, baseAlpha)
 
-        local capturedSpellID = aura.spellID
-        local capturedKey     = aura.stableEntryID or aura.spellID
+        local capturedSpellID    = aura.spellID
+        local capturedCooldownID = aura.cooldownID
+        local capturedKey        = aura.stableEntryID or (capturedCooldownID and ("cdm:" .. capturedCooldownID)) or aura.spellID
         local function getEnabled()
             if not (ns.savedVarsReady and capturedKey) then return true end
             local p = ns:GetProfile()
@@ -165,60 +198,106 @@ local function rebuildAuraList()
 
         local nameLabel = C.Text(row, C.Fonts.value, Theme.color.text, tostring(aura.label))
         nameLabel:SetPoint("LEFT", iconTex, "RIGHT", 6, 0)
-        nameLabel:SetPoint("RIGHT", row, "RIGHT", -190, 0)
+        nameLabel:SetPoint("RIGHT", row, "RIGHT", -245, 0)
         nameLabel:SetJustifyH("LEFT")
+        nameLabel:SetWordWrap(false)
 
-        local stateLabel = C.Text(row, C.Fonts.small, Theme.color.textDim)
-        stateLabel:SetPoint("RIGHT", row, "RIGHT", -4, 0)
-        stateLabel:SetJustifyH("RIGHT")
-
-        local cdmMarker = C.Text(row, C.Fonts.small, Theme.color.textDim)
-        cdmMarker:SetPoint("RIGHT", row, "RIGHT", -4, 0)
-        cdmMarker:SetJustifyH("RIGHT")
-        cdmMarker:Hide()
-
-        local cdmBtn = C.CreateCompactButton(row, "CDM", function()
-            if ns.Auras and ns.Auras.OpenBlizzardCDMSettings then
-                local ok, reason = ns.Auras:OpenBlizzardCDMSettings()
-                if not ok and reason == "combat" then
-                    UIErrorsFrame:AddMessage(
-                        "TenUI: can't open Cooldown Manager in combat.",
-                        1, 0.4, 0.4)
-                elseif not ok then
-                    UIErrorsFrame:AddMessage(
-                        "TenUI: Cooldown Manager unavailable.",
-                        1, 0.4, 0.4)
+        local moveBtn = nil
+        if capturedCooldownID and ns.savedVarsReady then
+            local targetMode = (_selectedAuraContainer == "TrackedBars") and "icon" or "bar"
+            local moveLabel = (targetMode == "bar") and "-> Bar" or "-> Icon"
+            moveBtn = C.CreateCompactButton(row, moveLabel, function()
+                if not ns.savedVarsReady then return end
+                local profileKey = "cdm:" .. tostring(capturedCooldownID)
+                local ap = getAuraProfile(profileKey)
+                local cdmDefaultMode = (aura.blizzardDisplay == "TrackedBars") and "bar" or "icon"
+                if aura.cdmTracked ~= false and cdmDefaultMode == targetMode then
+                    ap.displayTarget = nil
+                else
+                    ap.displayTarget = targetMode
                 end
-            end
-        end, 40)
+                if ns.Auras then
+                    if ns.Auras.RefreshTrackedAuraCatalog then
+                        ns.Auras:RefreshTrackedAuraCatalog()
+                    end
+                    if ns.Auras.RequestRefresh then
+                        ns.Auras:RequestRefresh()
+                    end
+                end
+                rebuildAuraList()
+            end, 54)
+            moveBtn:SetHeight(18)
+            moveBtn:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+            moveBtn:HookScript("OnEnter", function(self)
+                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                GameTooltip:AddLine(targetMode == "bar" and "Move to Tracked Bars" or "Move to Tracked Icons")
+                local cdmWhere = (aura.cdmTracked == false) and "Not displayed"
+                    or (aura.blizzardDisplay == "TrackedBars" and "Tracked Bars" or "Tracked Icons")
+                GameTooltip:AddLine("Blizzard CDM: " .. cdmWhere, 0.75, 0.78, 0.86, true)
+                GameTooltip:Show()
+            end)
+            moveBtn:HookScript("OnLeave", function() GameTooltip:Hide() end)
+        end
+
+        local cdmBtn = C.CreateCompactButton(row, "CDM", openBlizzardCDM, 40)
         cdmBtn:SetHeight(18)
-        cdmBtn:SetPoint("RIGHT", cdmMarker, "LEFT", -4, 0)
+        if moveBtn then
+            cdmBtn:SetPoint("RIGHT", moveBtn, "LEFT", -4, 0)
+        else
+            cdmBtn:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+        end
         cdmBtn:Hide()
         cdmBtn:HookScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:AddLine("Open Blizzard Cooldown Manager")
-            GameTooltip:AddLine("Press Enter to open Blizzard's tracked lists.", 0.8, 0.8, 0.8, true)
+            GameTooltip:AddLine("Opens Blizzard's tracked lists directly. TenUI reopens when you close it.", 0.8, 0.8, 0.8, true)
             GameTooltip:Show()
         end)
         cdmBtn:HookScript("OnLeave", function() GameTooltip:Hide() end)
 
+        local stateLabel = C.Text(row, C.Fonts.small, Theme.color.textDim)
+        stateLabel:SetJustifyH("RIGHT")
+
+        local function anchorStateTo(rightAnchor)
+            stateLabel:ClearAllPoints()
+            if rightAnchor then
+                stateLabel:SetPoint("RIGHT", rightAnchor, "LEFT", -6, 0)
+            else
+                stateLabel:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+            end
+        end
+
         local function refreshStateLabel()
             local displayOn = getEnabled()
-            local notPinned = displayOn and (aura.cdmTracked == false)
-            if notPinned then
-                cdmMarker:SetText(respectCDM and "|cffe6a23cHidden by CDM|r" or "|cffe6a23cOutside CDM list|r")
-                cdmMarker:Show()
-                cdmBtn:Show()
-                stateLabel:Hide()
-            else
-                cdmMarker:Hide()
+            local notPinned = displayOn and (aura.cdmTracked == false) and (aura.displayTarget == nil)
+            if aura.isKnown == false then
                 cdmBtn:Hide()
+                anchorStateTo(moveBtn)
+                stateLabel:SetText("|cff8a8f9eUnlearned|r")
                 stateLabel:Show()
-                if displayOn then
-                    stateLabel:SetText("|cff5fcf5fEnabled|r")
-                else
-                    stateLabel:SetText("|cffb05555Disabled in TenUI|r")
-                end
+            elseif not displayOn then
+                cdmBtn:Hide()
+                anchorStateTo(moveBtn)
+                stateLabel:SetText("|cffb05555Off in TenUI|r")
+                stateLabel:Show()
+            elseif aura.displayTarget == "bar" or aura.displayTarget == "icon" then
+                cdmBtn:Hide()
+                anchorStateTo(moveBtn)
+                local tenText = aura.displayTarget == "bar" and "|cffb48ef0TenUI: Bar|r" or "|cffb48ef0TenUI: Icon|r"
+                local cdmTag = aura.cdmTracked == false and "|cffe6a23c(CDM: Off)|r"
+                    or (aura.blizzardDisplay == "TrackedBars" and "|cff7f8699(CDM: Bar)|r" or "|cff7f8699(CDM: Icon)|r")
+                stateLabel:SetText(tenText .. " " .. cdmTag)
+                stateLabel:Show()
+            elseif notPinned then
+                cdmBtn:Show()
+                anchorStateTo(cdmBtn)
+                stateLabel:SetText(respectCDM and "|cffe6a23cHidden in CDM|r" or "|cffe6a23cCDM: Off|r")
+                stateLabel:Show()
+            else
+                cdmBtn:Hide()
+                anchorStateTo(moveBtn)
+                stateLabel:SetText(aura.blizzardDisplay == "TrackedBars" and "|cff5cc8ffCDM: Bar|r" or "|cff5cc8ffCDM: Icon|r")
+                stateLabel:Show()
             end
         end
         refreshStateLabel()
@@ -238,7 +317,11 @@ local function rebuildAuraList()
         end
 
         local hintLabel = C.Text(row, C.Fonts.small, Theme.color.textFaint, "Right-click to edit")
-        hintLabel:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+        if moveBtn then
+            hintLabel:SetPoint("RIGHT", moveBtn, "LEFT", -6, 0)
+        else
+            hintLabel:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+        end
         hintLabel:Hide()
 
         row:EnableMouse(true)
@@ -251,7 +334,7 @@ local function rebuildAuraList()
         row:SetScript("OnEnter", function()
             rowBg:SetColorTexture(unpack(Theme.color.selected))
             stateLabel:Hide()
-            cdmMarker:Hide()
+            cdmBtn:Hide()
             hintLabel:Show()
         end)
         row:SetScript("OnLeave", function()
@@ -293,9 +376,10 @@ local function buildAuraPage(sc)
     local C = ns.UI
     if not C then return end
     local children = {}
+    ns.Options:AddCooldownNotice(sc, children)
 
-    if ns.Auras and ns.Auras._invalidateLiveRenderCategoryMap then
-        pcall(ns.Auras._invalidateLiveRenderCategoryMap, ns.Auras)
+    if ns.Auras and ns.Auras._enabled and not InCombatLockdown() then
+        ns.Auras:RefreshTrackedAuraCatalog()
     end
 
     do
@@ -327,17 +411,15 @@ local function buildAuraPage(sc)
     local layout = C.CreateCompactButton(header, "Group Layout", function()
         ns.Options:OpenLayoutForAnchor(containerKey)
     end, 110)
-    layout:SetPoint("TOPRIGHT", header, "TOPRIGHT", -8, -3)
+    layout:SetPoint("TOPRIGHT", header, "TOPRIGHT", -12, 0)
 
     children[#children + 1] = C.CreateSection(sc, containerKey == "TrackedBars" and "Tracked Bars" or "Tracked Icons")
 
     local depNote = C.CreateHelpText and C.CreateHelpText(sc,
-        "TenUI uses Blizzard aura containers to display enabled buffs and your target debuffs.")
+        "Synced with Blizzard Cooldown Manager. Toggle checkmarks to show/hide in TenUI, use -> Bar / -> Icon to move between lists, or right-click an aura for detailed settings.")
     if depNote then children[#children + 1] = depNote end
 
-    children[#children + 1] = C.CreateButton(sc, "Open Blizzard Cooldown Manager (Enter)", function()
-        if ns.Auras then ns.Auras:OpenBlizzardCDMSettings() end
-    end)
+    children[#children + 1] = C.CreateButton(sc, "Open Blizzard Cooldown Manager", openBlizzardCDM)
 
     children[#children + 1] = C.CreateButton(sc, "Refresh Aura List", function()
         if ns.Auras and ns.Auras.RefreshTrackedAuraCatalog then
@@ -349,6 +431,12 @@ local function buildAuraPage(sc)
     end)
 
     children[#children + 1] = C.CreateSubSection(sc, "Tracked Auras")
+    children[#children + 1] = C.CreateCheckBox(sc, "Show Known Spells Only", function()
+        return auraModuleSettings().showKnownOnly == true
+    end, function(value)
+        auraModuleSettings().showKnownOnly = value and true or false
+        rebuildAuraList()
+    end)
     local auraContainer = CreateFrame("Frame", nil, sc)
     auraContainer:SetHeight(80)
     _auraListFrame = auraContainer
@@ -542,11 +630,23 @@ local function buildAuraSettingsPage(sc)
             if ns.Auras then ns.Auras:OnAuraEnabledChanged(key, v) end
         end
     )
-    children[#children + 1] = C.CreateHelpText(sc,
-        "Move this aura between icons and bars in Blizzard Cooldown Manager.")
-    children[#children + 1] = C.CreateButton(sc, "Open Blizzard Cooldown Manager (Enter)", function()
-        if ns.Auras then ns.Auras:OpenBlizzardCDMSettings() end
-    end)
+    if _currentAuraCooldownID then
+        children[#children + 1] = C.CreateDropdownLikeList(sc, "Display in", {
+            {key="cdm", label="Follow Blizzard CDM"}, {key="icon", label="Tracked Icons"},
+            {key="bar", label="Tracked Bars"},
+        }, function() return getAuraProfile(key).displayTarget or "cdm" end, function(value)
+            getAuraProfile(key).displayTarget = value ~= "cdm" and value or nil
+            ns.Auras:RefreshTrackedAuraCatalog()
+            ns.Auras:RequestRefresh()
+            local list = ns.Auras:GetConfiguredAuraList("TrackedBars")
+            local dest = "TrackedIcon"
+            for _, entry in ipairs(list) do
+                if entry.stableEntryID == key then dest = "TrackedBars" break end
+            end
+            AuraPanel:OpenForAura(spellID, dest, _currentAuraCooldownID)
+        end)
+    end
+    children[#children + 1] = C.CreateButton(sc, "Open Blizzard Cooldown Manager", openBlizzardCDM)
 
     if _currentAuraContainer == "TrackedBars" and ns.Auras then
         local barKey = _currentAuraCooldownID and key or ("spell:" .. spellID)
@@ -642,13 +742,18 @@ local function buildAuraSettingsPage(sc)
     end
 
     local function getGlow(kind)
-        return ns.Auras and ns.Auras:GetAuraGlowSettings(key, spellID, kind)
+        return ns.Auras and ns.Auras:GetAuraGlowSettings(kind == "maxStacks" and spellID or key, spellID, kind)
     end
 
     local gainToggle
     local activeModeControl
     local function writeGlow(targetKey, targetSpell, kind, setting, value)
         if not ns.Auras then return end
+        if kind == "maxStacks" then
+            -- A different trinket may reuse the same Blizzard cooldown slot.
+            targetKey = targetSpell
+            if not targetKey then return end
+        end
         local existing = ns.Auras:GetAuraGlowSettings(targetKey, targetSpell, kind)
         local aura = getAuraProfile(targetKey)
         local allGlows, glow = {}, {}
@@ -744,6 +849,25 @@ local function buildAuraSettingsPage(sc)
     addGlowStyle("Proc glow style", "gain", { { key = "flash", label = "Flash (default)" } })
     addGlowColor("Proc glow color", "gain", { 0.4, 0.8, 1, 0.8 })
 
+    local stackIcon = _currentAuraContainer == "TrackedIcon"
+    if stackIcon then
+        children[#children + 1] = C.CreateSubSection(sc, "Maximum Stacks")
+        children[#children + 1] = C.CreateCheckBox(sc, "Glow at maximum stacks",
+            function() return ns.Auras:GetAuraGlowMode(getGlow("maxStacks"), "maxStacks") == "on" end,
+            function(v) setGlow("maxStacks", "mode", v and "on" or "off") end)
+        children[#children + 1] = C.CreateSlider(sc, "Maximum stacks", 2, 999, 1,
+            function() return tonumber((getGlow("maxStacks") or {}).threshold) or 5 end,
+            function(v) setGlow("maxStacks", "threshold", v) end, 5)
+        children[#children + 1] = C.CreateDropdownLikeList(sc, "Stack animation", {
+            { key = "pulse", label = "Pulse" }, { key = "fast", label = "Fast pulse" },
+            { key = "steady", label = "Steady outline" },
+        }, function() return (getGlow("maxStacks") or {}).style or "pulse" end,
+           function(v) setGlow("maxStacks", "style", v) end)
+        addGlowColor("Stack glow color", "maxStacks", {1, .65, .12, 1})
+        children[#children + 1] = C.CreateHelpText(sc,
+            "Enter the stack cap for this player buff. The outline appears at or above that count and clears when stacks drop.")
+    end
+
     children[#children + 1] = C.CreateSubSection(sc, "Expiring Aura Glow")
     children[#children + 1] = C.CreateCheckBox(sc, "Glow below a time threshold",
         function() return ns.Auras:GetAuraGlowMode(getGlow("lowTimeGlow"), "lowTimeGlow") == "on" end,
@@ -762,8 +886,8 @@ local function buildAuraSettingsPage(sc)
 
     local preview = CreateFrame("Frame", nil, header)
     preview:SetHeight(54)
-    preview:SetPoint("TOPLEFT", header, "TOPLEFT", 8, -27)
-    preview:SetPoint("TOPRIGHT", header, "TOPRIGHT", -8, -27)
+    preview:SetPoint("TOPLEFT", header, "TOPLEFT", 12, -27)
+    preview:SetPoint("TOPRIGHT", header, "TOPRIGHT", -12, -27)
     C.SkinPanel(preview)
 
     local icon = CreateFrame("Frame", nil, preview)
@@ -777,17 +901,33 @@ local function buildAuraSettingsPage(sc)
 
     local message = C.Text(preview, C.Fonts.small, C.Theme.color.textDim, "Preview the selected custom glow")
     message:SetPoint("TOPLEFT", icon, "TOPRIGHT", 12, 3)
-    local previous
-    for _, effect in ipairs({
+    local previous, stackSample
+    local previewEffects = {
         { kind = "pandemic", label = "Pandemic" },
         { kind = "activeAura", label = "Active" },
         { kind = "gain", label = "Proc" },
         { kind = "lowTimeGlow", label = "Expiring" },
-    }) do
+    }
+    if stackIcon then previewEffects[#previewEffects + 1] = { kind = "maxStacks", label = "Max stacks" } end
+    preview:HookScript("OnHide", function()
+        if stackSample then ns.TrackedAuras:SetStackGlow(stackSample, nil) end
+    end)
+    for _, effect in ipairs(previewEffects) do
         local button = C.CreateCompactButton(preview, effect.label, function()
             local glow = ns.Glow
             glow:ClearAll(icon)
             local settings = getGlow(effect.kind)
+            if stackSample then ns.TrackedAuras:SetStackGlow(stackSample, nil) end
+            if effect.kind == "maxStacks" then
+                if not glow:IsGloballyEnabled() then
+                    message:SetText("Enable Glow Effects to preview this style")
+                    return
+                end
+                stackSample = stackSample or ns.TrackedAuras:CreateStackGlow(icon)
+                ns.TrackedAuras:SetStackGlow(stackSample, settings or {})
+                message:SetText(("Preview at %d stacks"):format(stackSample.threshold))
+                return
+            end
             local style = settings and settings.style
             if effect.kind == "lowTimeGlow" then style = style or "solid" end
             if not glow:GetStyleRenderer(style) then

@@ -15,7 +15,7 @@ local FONTS = "Interface\\AddOns\\TenUI\\Media\\Fonts\\"
 local Theme = {
     color = {
         bg          = { 0.020, 0.031, 0.063, 0.96 },
-        bgOverlay   = { 0.023, 0.015, 0.061, 0.78 },
+        bgOverlay   = { 0.023, 0.015, 0.061, 0.52 },
         panel       = { 0.075, 0.055, 0.169, 0.92 },
         panelLight  = { 0.047, 0.063, 0.118, 0.95 },
         input       = { 0.027, 0.020, 0.071, 0.92 },
@@ -237,12 +237,30 @@ function UI.SkinWindow(frame, opts)
     local backing = frame:CreateTexture(nil, "BACKGROUND", nil, -8)
     backing:SetColorTexture(.042, .031, .072, 1)
     backing:SetAllPoints(bounds)
-    local nebula = frame:CreateTexture(nil, "BACKGROUND", nil, -7)
-    nebula:SetTexture(Theme.texture.nebula)
-    nebula:SetAllPoints(bounds)
-    nebula:SetVertexColor(1, 1, 1, opts.nebulaAlpha or .95)
-    nebula:SetHorizTile(false)
-    nebula:SetVertTile(false)
+    -- Preserve the faces at the source image's 2:1 aspect. The star field
+    -- between them absorbs the difference between the image and window widths.
+    local function artSlice(u1, u2)
+        local texture = frame:CreateTexture(nil, "BACKGROUND", nil, -7)
+        texture:SetTexture(Theme.texture.nebula)
+        texture:SetTexCoord(u1, u2, 0, 1)
+        texture:SetVertexColor(1, 1, 1, opts.nebulaAlpha or 1)
+        return texture
+    end
+    local side = .25
+    local left, nebula, right = artSlice(0, side), artSlice(side, 1-side), artSlice(1-side, 1)
+    left:SetPoint("TOPLEFT", bounds)
+    left:SetPoint("BOTTOMLEFT", bounds)
+    right:SetPoint("TOPRIGHT", bounds)
+    right:SetPoint("BOTTOMRIGHT", bounds)
+    nebula:SetPoint("TOPLEFT", left, "TOPRIGHT")
+    nebula:SetPoint("BOTTOMRIGHT", right, "BOTTOMLEFT")
+    local function fitArtwork()
+        local width = math.min(bounds:GetHeight() * 2 * side, bounds:GetWidth() * .40)
+        left:SetWidth(width)
+        right:SetWidth(width)
+    end
+    bounds:HookScript("OnSizeChanged", fitArtwork)
+    fitArtwork()
     local overlay = frame:CreateTexture(nil, "BACKGROUND", nil, -6)
     overlay:SetColorTexture(unpack(Theme.color.bgOverlay))
     overlay:SetAllPoints(bounds)
@@ -349,18 +367,18 @@ function UI.CreateHeader(parent, opts)
     h:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
     h:SetPoint("TOPRIGHT", parent, "TOPRIGHT", 0, 0)
     h:SetHeight(opts.height or 40)
-    local bg = UI.Rect(h, "BACKGROUND", { 0.016, 0.024, 0.051, 0.75 })
+    local bg = UI.Rect(h, "BACKGROUND", { 0.016, 0.024, 0.051, 0.48 })
     bg:SetAllPoints(h)
     local logo = h:CreateTexture(nil, "ARTWORK")
     logo:SetTexture(Theme.texture.logo)
     logo:SetSize(110, 27.5)
     logo:SetPoint("LEFT", h, "LEFT", 12, 0)
     local divider = h:CreateTexture(nil, "OVERLAY")
-    divider:SetTexture(MEDIA .. "divider_clash_eclipse.tga")
-    divider:SetHeight(14)
+    divider:SetColorTexture(.36, .32, .55, .85)
+    divider:SetHeight(1)
     local clasp = h:CreateTexture(nil, "OVERLAY", nil, 1)
     clasp:SetTexture(MEDIA .. "header_eye_clasp.tga")
-    clasp:SetSize(57, 14)
+    clasp:SetSize(68, 17)
     clasp:SetPoint("CENTER", divider, "CENTER")
     divider:SetPoint("BOTTOMLEFT", h, "BOTTOMLEFT", 0, -4)
     divider:SetPoint("BOTTOMRIGHT", h, "BOTTOMRIGHT", 0, -4)
@@ -375,7 +393,7 @@ function UI.CreateFooter(parent, text, opts)
     fbar:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", 0, 0)
     fbar:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", 0, 0)
     fbar:SetHeight(opts.height or 28)
-    local bg = UI.Rect(fbar, "BACKGROUND", { 0.016, 0.024, 0.051, 0.75 })
+    local bg = UI.Rect(fbar, "BACKGROUND", { 0.016, 0.024, 0.051, 0.48 })
     bg:SetAllPoints(fbar)
     local line = fbar:CreateTexture(nil, "BORDER")
     line:SetColorTexture(unpack(Theme.color.lineFaint))

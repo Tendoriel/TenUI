@@ -123,8 +123,8 @@ local _selectedQoLTab = "combatAlerts"
 local function buildReminderPreview(sc, header, rows, isClass)
     local C = ns.UI
     local panel = CreateFrame("Frame", nil, header)
-    panel:SetPoint("TOPLEFT", header, "TOPLEFT", 8, -30)
-    panel:SetPoint("TOPRIGHT", header, "TOPRIGHT", -8, -30)
+    panel:SetPoint("TOPLEFT", header, "TOPLEFT", 12, -30)
+    panel:SetPoint("TOPRIGHT", header, "TOPRIGHT", -12, -30)
     C.SkinPanel(panel)
 
     local title = C.Text(panel, C.Fonts.small, C.Theme.color.textDim,
@@ -248,7 +248,7 @@ local function buildQoLPage(sc)
         if prevTab then
             tb:SetPoint("LEFT", prevTab, "RIGHT", 4, 0)
         else
-            tb:SetPoint("TOPLEFT", tabRow, "TOPLEFT", 8, 0)
+            tb:SetPoint("TOPLEFT", tabRow, "TOPLEFT", 12, 0)
         end
         prevTab = tb
         tb:SetSelected(t.key == _selectedQoLTab)

@@ -157,7 +157,7 @@ Generate Export
 Import
 Profile
 Profiles
-Rename Active Profile
+Rename
 Reset Selected Specialization Overrides
 Saved specialization
 Source Profile
@@ -235,6 +235,7 @@ Refresh Aura List
 Show Blizzard's Pandemic warning
 Show Duration Swipe
 Show Icon on Bars
+Show Known Spells Only
 Show stacks
 Timer Colors
 Timer decimals below (0 = off)
@@ -251,6 +252,7 @@ Bar Settings
 Bar fill color
 Color expiring aura timer
 Copy appearance from
+Display in
 Expiring Aura Glow
 Expiring aura glow color
 Expiring aura glow style
@@ -278,14 +280,11 @@ Anchor Positioning
 Attach to
 Attach to edge
 Enable Snapping
-Font
-Font Size
 Grid Size (px)
 Hide in Housing
 Hide when Mounted
 Match width of Essential Cooldowns
 Only Show in Instances
-Outline
 Scale
 Show Alignment Grid (Edit Mode)
 Show Snap Lines
@@ -295,12 +294,15 @@ Snap System
 Snap to Other TenUI Anchors
 Snap to Screen Center
 State
-Text Anchor
 Visibility
 X Offset
 Y Offset
 ]] },
     { page = "layout", tab = "EssentialCooldowns", labels = [[
+Font
+Font Size
+Outline
+Text Anchor
 Copy visuals from
 Icon Border Color
 Icon Height
@@ -339,6 +341,8 @@ Cooldown Display
 Custom Bars (cooldown tracking)
 Enable 2nd Row
 Flash cooldown icon on action button press
+Open Blizzard CDM
+Re-scan Blizzard CDM
 Rename Bar
 Selected Bar
 Show Duration Swipe

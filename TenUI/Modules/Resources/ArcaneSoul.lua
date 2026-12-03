@@ -108,8 +108,10 @@ function Soul.Update(profile, preview, alpha)
     end
     ns.Pixel.SetFont(sample, font, size, flags)
     sample:SetTextColor(unpack(normalColor))
-    for _, phase in ipairs(phases) do
-        if phase.text and not InCombatLockdown() then ns.Pixel.SetFont(phase.text, font, size, flags) end
+    if not InCombatLockdown() and not C_Secrets.ShouldAurasBeSecret() then
+        for _, phase in ipairs(phases) do
+            if phase.text then pcall(ns.Pixel.SetFont, phase.text, font, size, flags) end
+        end
     end
     if proxy:GetParent() ~= anchor.frame then proxy:SetParent(anchor.frame) end
     proxy:SetAllPoints(anchor.frame)

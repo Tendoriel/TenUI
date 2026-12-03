@@ -50,7 +50,8 @@ function ns.AddSettingsSearch(header, pageMap, closeButton)
         self:ClearFocus()
         panel:Hide()
     end
-    input:RegisterEvent("GLOBAL_MOUSE_DOWN")
+    panel:SetScript("OnShow", function() input:RegisterEvent("GLOBAL_MOUSE_DOWN") end)
+    panel:SetScript("OnHide", function() input:UnregisterEvent("GLOBAL_MOUSE_DOWN") end)
     input:SetScript("OnEvent", function()
         if panel:IsShown() and not input:IsMouseOver() and not panel:IsMouseOver() then input:CloseResults() end
     end)
@@ -79,6 +80,7 @@ function ns.AddSettingsSearch(header, pageMap, closeButton)
                 local label = rowLabel(row)
                 if label and label:lower() == hit.label:lower() then
                     if page.scrollChild.RevealSetting then page.scrollChild.RevealSetting(row) end
+                    page.scrollFrame:UpdateScrollChildRect()
                     if not row:GetTop() then return end
                     page.scrollFrame:SetVerticalScroll(math.max(0, math.min(page.scrollFrame:GetVerticalScrollRange(), page.scrollChild:GetTop()-row:GetTop()-6)))
                     local highlight = row.searchHighlight or ns.UI.Rect(row, "BACKGROUND", {0.48,0.39,0.94,0.25})
@@ -98,6 +100,11 @@ function ns.AddSettingsSearch(header, pageMap, closeButton)
             local b = buttons[i]
             if not b then
                 b = ns.UI.CreateCompactButton(panel, "", function() open(buttons[i].hit) end, 367)
+                b.label:ClearAllPoints()
+                b.label:SetPoint("LEFT", 8, 0)
+                b.label:SetPoint("RIGHT", -8, 0)
+                b.label:SetJustifyH("LEFT")
+                b.label:SetWordWrap(false)
                 b:SetPoint("TOPLEFT", 4, -4-(i-1)*24)
                 buttons[i] = b
             end

@@ -20,7 +20,16 @@ local CONTAINERS = {
 }
 
 local _selectedContainer = "EssentialCooldowns"
-local _showKnownOnly     = false
+local function barSettings()
+    if ns.Bars and ns.Bars.profileRef then
+        return ns.Bars.profileRef
+    end
+    if not ns.savedVarsReady then return {} end
+    local p = ns:GetProfile()
+    p.modules = p.modules or {}
+    p.modules.Bars = p.modules.Bars or {}
+    return p.modules.Bars
+end
 local _sourceFilter      = ""
 
 local _selectedCustomBarID = nil
@@ -81,6 +90,7 @@ local _addingToLabel       = nil
 local _tabBgMap            = {}
 local _scanBtnRow          = nil
 local _scanCDMBtn          = nil
+local _openCDMBtn          = nil
 local _scanSpellBookBtn    = nil
 local _scanTrinketsBtn     = nil
 
@@ -122,20 +132,11 @@ local function getItemIconTex(itemID)
         local ok, tex = pcall(C_Item.GetItemIconByID, itemID)
         if ok and tex then return tex end
     end
-    if GetItemIcon then
-        local ok, tex = pcall(GetItemIcon, itemID)
-        if ok and tex then return tex end
-    end
     return nil
 end
 
 local function isSpellKnown(spellID)
-    if not spellID then return false end
-    if C_Spell and C_Spell.IsSpellKnown then
-        local ok, known = pcall(C_Spell.IsSpellKnown, spellID)
-        if ok then return known == true end
-    end
-    return true
+    return ns.Scanner and ns.Scanner.IsCandidateKnown(spellID) or false
 end
 
 local function updateStatusLabel(text)
@@ -174,9 +175,9 @@ local function updateScanButtons()
     elseif _selectedContainer == "Custom" then
         visible = { _scanSpellBookBtn }
     else
-        visible = { _scanCDMBtn, _scanSpellBookBtn }
+        visible = { _scanCDMBtn, _openCDMBtn, _scanSpellBookBtn }
     end
-    local all = { _scanCDMBtn, _scanSpellBookBtn, _scanTrinketsBtn }
+    local all = { _scanCDMBtn, _openCDMBtn, _scanSpellBookBtn, _scanTrinketsBtn }
     for _, b in ipairs(all) do
         if b then b:Hide() end
     end
@@ -214,6 +215,12 @@ end
 
 local refreshCooldownPreview
 
+local CANDIDATE_GROUP_ORDER = { "spec", "class", "racial", "general", "item", "other" }
+local CANDIDATE_GROUP_LABEL = {
+    spec = "SPECIALIZATION", class = "CLASS", general = "GENERAL",
+    racial = "RACIAL", item = "ITEMS", other = "OTHER",
+}
+
 local function rebuildCandidateGrid()
     if not (_candidateListFrame and ns.UI) then return end
     local C = ns.UI
@@ -227,7 +234,7 @@ local function rebuildCandidateGrid()
     end
 
     local filter = {
-        knownOnly     = _showKnownOnly,
+        knownOnly     = barSettings().showKnownOnly,
         sourceTag     = (_sourceFilter ~= "") and _sourceFilter or nil,
         hideDisplayed = true,
     }
@@ -244,7 +251,7 @@ local function rebuildCandidateGrid()
                 for _, entry in ipairs(row.candidates) do
                     if entry and entry.type == "spell" then
                         local known = isSpellKnown(entry.id)
-                        if not _showKnownOnly or known then
+                        if not barSettings().showKnownOnly or known then
                             candidates[#candidates + 1] = entry
                         end
                     end
@@ -259,8 +266,7 @@ local function rebuildCandidateGrid()
         if entry then
             if entry.type == "spell" then
                 local spellID = entry.id
-                local known   = entry.isKnown
-                if known == nil then known = isSpellKnown(spellID) end
+                local known = filter.knownOnly or isSpellKnown(spellID)
                 items[#items + 1] = {
                     texture  = entry.icon or getSpellIcon(spellID),
                     label    = entry.name or getSpellLabel(spellID),
@@ -290,7 +296,7 @@ local function rebuildCandidateGrid()
     if #items == 0 then
         local msg = C.Text(_candidateListFrame, C.Fonts.small, C.Theme.color.textDim,
             "No candidates here. Click 'Re-scan Blizzard CDM' or 'Scan Spell Book'.")
-        msg:SetPoint("TOPLEFT", _candidateListFrame, "TOPLEFT", 8, -8)
+        msg:SetPoint("TOPLEFT", _candidateListFrame, "TOPLEFT", 0, -8)
         _candidateListFrame:SetHeight(30)
         updateStatusLabel("0 candidates")
         relayoutBarSection()
@@ -327,12 +333,34 @@ local function rebuildCandidateGrid()
         end,
     }
 
-    local frames = C.CreateIconGrid(_candidateListFrame, items, callbacks)
-    local ICON_SIZE  = 32
-    local ICON_GAP   = 4
-    local cols = math_max(1, math_floor(_widthOr(_candidateListFrame, 300) / (ICON_SIZE + ICON_GAP)))
-    local numRows = math_ceil(#items / cols)
-    _candidateListFrame:SetHeight(math_max(numRows * (ICON_SIZE + ICON_GAP), 36))
+    -- Group by spellbook section; a one-line caption per group, none when there is only one group.
+    local groups, used = {}, 0
+    for _, item in ipairs(items) do
+        local key = item.spellID and (ns.Scanner and ns.Scanner:GetSpellCategory(item.spellID)
+            or item.entryRef and item.entryRef.category)
+            or (not item.spellID and "item") or "other"
+        if not CANDIDATE_GROUP_LABEL[key] then key = "other" end
+        if not groups[key] then
+            groups[key] = {}
+            used = used + 1
+        end
+        groups[key][#groups[key] + 1] = item
+    end
+    local y = 0
+    for _, key in ipairs(CANDIDATE_GROUP_ORDER) do
+        local list = groups[key]
+        if list then
+            if used > 1 then
+                local caption = C.Text(_candidateListFrame, C.Fonts.small, C.Theme.color.textDim,
+                    CANDIDATE_GROUP_LABEL[key] .. "  ·  " .. #list)
+                caption:SetPoint("TOPLEFT", _candidateListFrame, "TOPLEFT", 0, y - (y < 0 and 6 or 0))
+                y = y - (y < 0 and 6 or 0) - 16
+            end
+            local _, rows = C.CreateIconGrid(_candidateListFrame, list, callbacks, y)
+            y = y - rows * 36
+        end
+    end
+    _candidateListFrame:SetHeight(math_max(-y, 36))
     updateStatusLabel(#items .. " candidates · " .. (ns.Scanner and ns.Scanner:GetLastScanSummary() or "") )
     relayoutBarSection()
 end
@@ -369,10 +397,7 @@ end)
 
 local function getConsumablesProfile()
     if not ns.savedVarsReady then return nil end
-    local p = ns:GetProfile()
-    p.modules = p.modules or {}
-    p.modules.Bars = p.modules.Bars or {}
-    local bars = p.modules.Bars
+    local bars = barSettings()
     bars.consumables = bars.consumables or {}
     bars.consumables.enabledPresets = bars.consumables.enabledPresets or {}
     bars.consumables.customItems    = bars.consumables.customItems or {}
@@ -786,6 +811,7 @@ local function buildScannerPage(sc)
     if not C then return end
     local Theme = C.Theme
     local children = {}
+    ns.Options:AddCooldownNotice(sc, children)
     wipe(_tabBgMap)
 
     local opts = getOptionsProfile()
@@ -830,7 +856,8 @@ local function buildScannerPage(sc)
         local layout = C.CreateCompactButton(header, "Group Layout", function()
             ns.Options:OpenLayoutForAnchor(currentRowKey())
         end, 110)
-        layout:SetPoint("TOPRIGHT", header, "TOPRIGHT", -8, -3)
+        C.SizePeers({layout})
+        layout:SetPoint("TOPRIGHT", header, "TOPRIGHT", -12, 0)
     end
 
     children[#children + 1] = C.CreateSection(sc, "Cooldown Display")
@@ -851,22 +878,17 @@ local function buildScannerPage(sc)
     end
 
     children[#children + 1] = C.CreateCheckBox(sc, "Flash cooldown icon on action button press",
-        function() return ns:GetProfile().modules.Bars.flashOnPress == true end,
-        function(value) ns:GetProfile().modules.Bars.flashOnPress = value == true end)
+        function() return barSettings().flashOnPress == true end,
+        function(value) barSettings().flashOnPress = value == true end)
 
     children[#children + 1] = C.CreateCheckBox(sc, "Show GCD Swipe",
         function()
             if not ns.savedVarsReady then return true end
-            local p = ns:GetProfile()
-            local bp = (p.modules and p.modules.Bars) or {}
-            return bp.showGCDSwipe ~= false
+            return barSettings().showGCDSwipe ~= false
         end,
         function(v)
             if not ns.savedVarsReady then return end
-            local p = ns:GetProfile()
-            p.modules = p.modules or {}
-            p.modules.Bars = p.modules.Bars or {}
-            p.modules.Bars.showGCDSwipe = v
+            barSettings().showGCDSwipe = v
             if ns.Bars and ns.Bars.ApplyGCDSwipe then
                 ns.Bars:ApplyGCDSwipe(v)
             end
@@ -877,16 +899,11 @@ local function buildScannerPage(sc)
     children[#children + 1] = C.CreateCheckBox(sc, "Show Duration Swipe",
         function()
             if not ns.savedVarsReady then return true end
-            local p = ns:GetProfile()
-            local bp = (p.modules and p.modules.Bars) or {}
-            return bp.showDurationSwipe ~= false
+            return barSettings().showDurationSwipe ~= false
         end,
         function(v)
             if not ns.savedVarsReady then return end
-            local p = ns:GetProfile()
-            p.modules = p.modules or {}
-            p.modules.Bars = p.modules.Bars or {}
-            p.modules.Bars.showDurationSwipe = v
+            barSettings().showDurationSwipe = v
             if ns.Bars and ns.Bars.ApplyDurationSwipe then
                 ns.Bars:ApplyDurationSwipe(v)
             end
@@ -914,7 +931,7 @@ local function buildScannerPage(sc)
         if prevTab then
             tb:SetPoint("LEFT", prevTab, "RIGHT", 2, 0)
         else
-            tb:SetPoint("TOPLEFT", header, "TOPLEFT", 8, -28)
+            tb:SetPoint("TOPLEFT", header, "TOPLEFT", 12, -28)
         end
         prevTab = tb
         tb:SetSelected(cont.key == _selectedContainer)
@@ -1047,7 +1064,18 @@ local function buildScannerPage(sc)
                 ns.Debug:Log("[ScannerPanel] Scanner module not loaded")
             end
         end
-    end, 170)
+    end, 165)
+
+    _openCDMBtn = C.CreateCompactButton(scanBtnRow, "Open Blizzard CDM", function()
+        if ns.Auras and ns.Auras.OpenBlizzardCDMSettings then
+            local ok, reason = ns.Auras:OpenBlizzardCDMSettings()
+            if not ok then
+                updateStatusLabel(reason == "combat" and "Open Cooldown Manager after combat"
+                    or (reason == "restricted" and "Cooldown Manager restricted in encounter"
+                        or "Blizzard Cooldown Manager unavailable"))
+            end
+        end
+    end, 155)
 
     _scanSpellBookBtn = C.CreateCompactButton(scanBtnRow, "Scan Spell Book", function()
         if ns.Scanner and ns.Scanner.ScanSpellBook then
@@ -1086,9 +1114,9 @@ local function buildScannerPage(sc)
 
     if hasEditableBar then
         children[#children + 1] = C.CreateCheckBox(sc, "Show Known Spells Only",
-            function() return _showKnownOnly end,
+            function() return barSettings().showKnownOnly == true end,
             function(v)
-                _showKnownOnly = v
+                barSettings().showKnownOnly = v and true or false
                 rebuildCandidateGrid()
             end
         )

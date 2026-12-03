@@ -439,8 +439,8 @@ local function buildCastBarPage(sc)
     local previewBlock = CreateFrame("Frame", nil, previewParent)
     previewBlock:SetHeight(PREVIEW_BLOCK_H)
     if pinned then
-        previewBlock:SetPoint("TOPLEFT",  pinned, "TOPLEFT",  8, 0)
-        previewBlock:SetPoint("TOPRIGHT", pinned, "TOPRIGHT", -4, 0)
+        previewBlock:SetPoint("TOPLEFT",  pinned, "TOPLEFT",  12, 0)
+        previewBlock:SetPoint("TOPRIGHT", pinned, "TOPRIGHT", -12, 0)
     else
         children[#children + 1] = previewBlock
     end
@@ -602,7 +602,7 @@ local function buildCastBarPage(sc)
         end, 2)
 
     children[#children + 1] = C.CreateSubSection(sc, "Cast Information")
-    children[#children]._castTab = "Typography & State Colors"
+    children[#children]._castTab = "Text & Colors"
 
     children[#children + 1] = C.CreateCheckBox(sc, "Show Spell Name",
         function()
@@ -637,7 +637,7 @@ local function buildCastBarPage(sc)
     )
 
     children[#children + 1] = C.CreateSubSection(sc, "Latency, Channels & Empower")
-    children[#children]._castTab = "Bar & Mechanics"
+    children[#children]._castTab = "Bar"
     for _, option in ipairs({
         { "showCastLatency", "Show measured cast latency (red)" },
         { "showQueueWindow", "Show spell queue window on casts and channels" },
@@ -673,6 +673,7 @@ local function buildCastBarPage(sc)
     )
 
     children[#children + 1] = C.CreateSubSection(sc, "Bar Font")
+    children[#children]._castTab = "Text & Colors"
 
     children[#children + 1] = C.CreateFontDropdown(sc, "Font",
         function()
@@ -711,7 +712,7 @@ local function buildCastBarPage(sc)
     )
 
     children[#children + 1] = C.CreateSubSection(sc, "Bar Style")
-    children[#children]._castTab = "Bar & Mechanics"
+    children[#children]._castTab = "Bar"
 
     children[#children + 1] = C.CreateStatusBarTextureDropdown(sc, "Bar Texture",
         function()
@@ -776,7 +777,7 @@ local function buildCastBarPage(sc)
         end, { 0, 0, 0, 1 })
 
     children[#children + 1] = C.CreateSubSection(sc, "Bar Colors")
-    children[#children]._castTab = "Typography & State Colors"
+    children[#children]._castTab = "Text & Colors"
 
     children[#children + 1] = C.CreateColorSwatch(sc, "Interruptible (Cast)",
         function()
@@ -870,7 +871,7 @@ local function buildCastBarPage(sc)
         end, { 0.2, 1.0, 0.2, 1 })
 
     children[#children + 1] = C.CreateSubSection(sc, "Timing")
-    children[#children]._castTab = "Bar & Mechanics"
+    children[#children]._castTab = "Bar"
 
     children[#children + 1] = C.CreateSlider(sc, "Hold Time (s)", 0, 2, 0.1,
         function()
@@ -892,7 +893,7 @@ local function buildCastBarPage(sc)
         if row.label then row.layoutGroup = grid[row.label:GetText()] end
         if row._castTab then starts[row] = row._castTab end
     end
-    ns.Options:LayoutSettingsTabs("castbar", sc, children, {"Bar & Mechanics", "Typography & State Colors"},
+    ns.Options:LayoutSettingsTabs("castbar", sc, children, {"Bar", "Text & Colors"},
         starts, previewBlock:GetHeight())
 end
 

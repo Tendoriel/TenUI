@@ -4,14 +4,14 @@ function UnitClass() return "Warlock", "WARLOCK" end
 function InCombatLockdown() return combat end
 C_Secrets = { ShouldAurasBeSecret = function() return secretAuras end }
 CooldownViewerUtil = { GetCurrentClassAndSpecTag = function() return tag end }
-Enum = { CooldownViewerCategory = {Essential=0, Utility=1, TrackedBuff=2, TrackedBar=3, HiddenActive=-1, HiddenPassive=-2},
+Enum = { CooldownViewerCategory = {Essential=0, Utility=1, TrackedBuff=2, TrackedBar=3, GroupBuff=4, SpecAgnosticEssential=5, EquipSlotTracked=8, HiddenActive=-1, HiddenPassive=-2},
     CooldownSetSpellFlags = {HideByDefault=1} }
 FlagsUtil = {IsSet=function(flags, bit) return flags == bit end}
 C_CooldownViewer = {
-    GetCooldownViewerCategorySet=function(category) return ({[0]={11,12}, [2]={13}})[category] or {} end,
-    GetCooldownViewerCooldownInfo=function(id) return {category=id == 13 and 2 or 0, isKnown=true, flags=id == 12 and 1 or 0} end,
+    GetCooldownViewerCategorySet=function(category) return ({[0]={11,12}, [2]={13}, [4]={14}, [5]={15}, [8]={18}})[category] or {} end,
+    GetCooldownViewerCooldownInfo=function(id) return {category=({[13]=2,[14]=4,[15]=5,[18]=8})[id] or 0, spellID=100+id, isKnown=true, flags=(id == 12 or id>=14) and 1 or 0} end,
 }
-local layout = {classAndSpecTag=tag, orderedCooldownIDs={13,11}, cooldownInfo={[13]={category=3}}}
+local layout = {classAndSpecTag=tag, orderedCooldownIDs={13,11}, hiddenGroupBuffs={114}, cooldownInfo={[13]={category=3},[18]={category=3}}}
 local calls = 0
 local function forbiddenCall() calls=calls+1 error("unexpected Blizzard layout callback") end
 CooldownViewerSettings = {GetDataProvider=forbiddenCall, dataProvider={
@@ -21,6 +21,13 @@ local ns = {GetLiveSpecID=function() return spec end}
 assert(loadfile("TenUI/Core/CDMLayout.lua"))("TenUI", ns)
 local result, fresh = ns:ReadCooldownLayout()
 assert(fresh and result.configured[0][1]==11 and result.configured[3][1]==13 and result.byID[12].category==-1)
+assert(result.configured[5][1]==15 and result.configured[3][2]==18 and result.byID[14].category==-2)
+local provider=CooldownViewerSettings.dataProvider
+provider.displayDataDirty=false
+provider.displayData={orderedCooldownIDs={11,13},cooldownInfoByID={
+    [11]={category=0,isKnown=true}, [13]={category=3,isKnown=true}}}
+result,fresh=ns:ReadCooldownLayout()
+assert(fresh and result.configured[3][2]==18 and result.configured[5][1]==15 and result.byID[14].category==-2)
 combat=true
 assert(ns:ReadCooldownLayout()==result)
 spec,tag=267,93
@@ -30,6 +37,31 @@ assert(ns:ReadCooldownLayout()==nil)
 secretAuras=false
 result,fresh=ns:ReadCooldownLayout()
 assert(fresh and result.configured[2][1]==13 and not result.configured[3] and calls==0)
+
+local secretMarker = { __secret = true }
+function issecretvalue(v) return v == secretMarker end
+local origGetInfo = C_CooldownViewer.GetCooldownViewerCooldownInfo
+C_CooldownViewer.GetCooldownViewerCooldownInfo = function(id)
+    if id == 18 then return { category = 8, isKnown = secretMarker, flags = 0 } end
+    return origGetInfo(id)
+end
+local cachedResult, okSecret = ns:ReadCooldownLayout()
+assert(cachedResult == result and okSecret == false)
+C_CooldownViewer.GetCooldownViewerCooldownInfo = origGetInfo
+
+C_Spell = {
+    GetSpellName = function(id) return id == 99018 and "Trinket Proc Buff" or nil end,
+    GetSpellTexture = function(id) return id == 99018 and 456789 or nil end,
+}
+local auraHost = { _validTexture = function(t) return type(t) == "number" and t > 0 end }
+assert(loadfile("TenUI/Modules/AuraIdentity.lua"))("TenUI", ns)
+local idApi = ns.CreateAuraIdentity(auraHost, issecretvalue, function(v)
+    return not issecretvalue(v) and type(v) == "number" and v > 0
+end)
+local equipEntry = { cooldownID = 18, spellID = nil, linkedSpellIDs = { 99018 } }
+idApi.RefreshDisplayFields(equipEntry)
+assert(equipEntry.displaySpellID == 99018 and equipEntry.displayName == "Trinket Proc Buff" and equipEntry.displayIcon == 456789)
+
 local function child(index, blocked) return {layoutIndex=index, IsForbidden=function() return blocked end} end
 local first, second, decoration, restricted = child(1), child(2), child(nil), child(3,true)
 local frames=ns.GetCooldownViewerFrames({GetChildren=function() return second,decoration,first,restricted end})

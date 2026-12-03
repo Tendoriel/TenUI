@@ -226,11 +226,12 @@ local function selectProfile(self, assigned, specID)
     if rules and IsInInstance then
         local _, kind = IsInInstance()
         self._manualContent = self.charDb and self.charDb.manualContent or self._manualContent
-        if self._manualContent ~= kind or (self.charDb and self.charDb.selectedSpec ~= specID) then
+        local waitingForSpec = not specID and self.charDb and self.charDb.selectedSpec ~= nil
+        if not waitingForSpec and kind and (self._manualContent ~= kind or (self.charDb and self.charDb.selectedSpec ~= specID)) then
             self._manualContent = nil
             if self.charDb then self.charDb.manualContent = nil end
         end
-        if self._manualContent and self.charDb and self.charDb.selectedSpec == specID and self.db.profiles[self.charDb.selectedProfile] then
+        if self._manualContent and self.charDb and (not specID or self.charDb.selectedSpec == specID) and self.db.profiles[self.charDb.selectedProfile] then
             return self.charDb.selectedProfile, "character"
         end
         local assignedContent = rules[kind]
@@ -414,10 +415,30 @@ function ns:GetLayoutVisuals(anchorName, create)
     return layout and layout.visuals and layout.visuals[anchorName]
 end
 
-function ns:GetSpecBlock(overlayDomain, baseGetter)
-    local overlay = self:GetSpecScope(overlayDomain, false)
-    if type(overlay) == "table" and next(overlay) then return overlay end
-    return type(baseGetter) == "function" and baseGetter() or nil
+-- A missing override inherits the shared profile. Opening a settings page
+-- must never turn that inheritance into a permanent specialization override.
+local preparedBlocks = setmetatable({}, { __mode = "k" })
+function ns:GetSpecBlock(domain, baseGetter, forEditing, sharedKeys)
+    local base = baseGetter()
+    local overlay = self:GetSpecScope(domain, false)
+    if type(overlay) ~= "table" or not next(overlay) then return base end
+    if type(base) ~= "table" or base == overlay then return overlay end
+    if preparedBlocks[overlay] ~= base then
+        for _, key in ipairs(sharedKeys or {}) do
+            if overlay[key] == nil then overlay[key] = base[key] end
+        end
+        -- Imported overrides can contain a single field. Fill their missing
+        -- settings, preserving every existing override and shared table.
+        for key, value in pairs(base) do
+            if overlay[key] == nil then
+                overlay[key] = type(value) == "table" and deepCopyData(value) or value
+            elseif type(value) == "table" and type(overlay[key]) == "table" and overlay[key] ~= value then
+                self._deepCopyMissing(overlay[key], value)
+            end
+        end
+        preparedBlocks[overlay] = base
+    end
+    return overlay
 end
 
 local EXPORT_FORMAT_VERSION = 1

@@ -27,7 +27,14 @@ function CooldownProbe:IsLive(durObj)
     if not f then return false end
     local ok = pcall(f.SetCooldownFromDurationObject, f, durObj)
     if not ok then return false end
-    return f:IsShown() and true or false
+    local shown = f:IsShown()
+    -- A secret DurationObject makes the frame's shown state secret in combat; IsZero stays readable.
+    if issecretvalue and issecretvalue(shown) then
+        local okZero, zero = pcall(durObj.IsZero, durObj)
+        if okZero and not issecretvalue(zero) then return not zero end
+        return nil
+    end
+    return shown and true or false
 end
 
 function CooldownProbe:Clear()

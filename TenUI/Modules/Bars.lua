@@ -11,7 +11,6 @@ local C_Timer           = C_Timer
 local IsPlayerSpell     = IsPlayerSpell
 local IsSpellKnown      = IsSpellKnown
 local GetInventoryItemID = GetInventoryItemID
-local GetItemCooldown   = GetItemCooldown
 local GetSpecialization = GetSpecialization
 local GetTime           = GetTime
 local UnitCastingInfo   = UnitCastingInfo
@@ -102,6 +101,7 @@ local DEFAULTS = {
     iconAnchor           = "CENTER",
     showCooldownText     = true,
     flashOnPress         = false,
+    showKnownOnly        = false,
     desaturateUnlearned  = true,
     iconSize             = 36,
     autoTrinkets         = true,
@@ -167,7 +167,7 @@ local CONSUMABLE_PRESETS = {
         name       = "Silvermoon Health Potion",
         icon       = 7548909,
         itemID     = 241304,
-        altItemIDs = { 241305 },
+        altItemIDs = { 271884, 271883, 241305 },
         combatLockout = true,
     },
     {
@@ -192,10 +192,17 @@ local CONSUMABLE_PRESETS = {
         altItemIDs = { 241289, 245902, 245903 },
     },
     {
+        key = "liquid_luster",
+        name = "Liquid Luster",
+        itemID = 271887,
+        altItemIDs = { 274764, 274763, 271886 },
+    },
+    {
         key        = "invis_potion",
         name       = "Invisibility Potion",
         icon       = 134764,
-        itemID     = 211756,
+        itemID     = 241302,
+        altItemIDs = { 241303, 211756 },
     },
 }
 
@@ -323,11 +330,11 @@ local function rebuildMirrorMap()
                             end
                         end
                     end
-                    if type(child.GetSpellID) == "function" then
+                    if not InCombatLockdown() and type(child.GetSpellID) == "function" then
                         local ok, s = pcall(child.GetSpellID, child)
                         if ok then addMirrorKey(child, s) end
                     end
-                    if type(child.GetBaseSpellID) == "function" then
+                    if not InCombatLockdown() and type(child.GetBaseSpellID) == "function" then
                         local ok, b = pcall(child.GetBaseSpellID, child)
                         if ok then addMirrorKey(child, b) end
                     end
@@ -338,8 +345,8 @@ local function rebuildMirrorMap()
 end
 
 local function mirrorChildLive(child)
-    local viewer
-    if type(child.GetViewerFrame) == "function" then
+    local viewer = child:GetParent()
+    if not InCombatLockdown() and type(child.GetViewerFrame) == "function" then
         local ok, v = pcall(child.GetViewerFrame, child)
         if ok then viewer = v end
     end
@@ -359,7 +366,7 @@ local function viewerMirrorOnRealCD(sid, activeSID, baseSID)
         return v, "field"
     end
     local tex = child.Icon
-    if type(child.GetIconTexture) == "function" then
+    if not InCombatLockdown() and type(child.GetIconTexture) == "function" then
         local okT, t = pcall(child.GetIconTexture, child)
         if okT and type(t) == "table" then tex = t end
     end
@@ -639,7 +646,8 @@ local function scanCategory(cat, configuredOnly, layout)
     if not cdmAvailable() then return out end
     local ids
     if configuredOnly and layout then
-        ids = layout.configured[cat] or {}
+        ids = layout.configured[cat]
+        if not ids and cat <= 3 then return out end
     end
     if type(ids) ~= "table" then
         local ok, categoryIDs = pcall(C_CooldownViewer.GetCooldownViewerCategorySet, cat, not configuredOnly)
@@ -648,11 +656,18 @@ local function scanCategory(cat, configuredOnly, layout)
     if type(ids) ~= "table" then return out end
     for _, cdID in ipairs(ids) do
         local ok, info = pcall(C_CooldownViewer.GetCooldownViewerCooldownInfo, cdID)
-        if ok and type(info) == "table" and not info.isInvisible and (not configuredOnly or info.isKnown ~= false) then
-            local sid = tonumber(info.overrideSpellID) or tonumber(info.spellID)
-            if info.equipSlot and GetInventoryItemID then
-                local id = GetInventoryItemID("player", info.equipSlot)
-                if id then out[#out + 1] = { type = "item", id = id, slot = info.equipSlot } end
+        if ok and type(info) == "table"
+            and not isSecret(info.isInvisible) and not info.isInvisible
+            and (not configuredOnly or (not isSecret(info.isKnown) and info.isKnown ~= false)) then
+            local rawOverride = not isSecret(info.overrideSpellID) and tonumber(info.overrideSpellID) or nil
+            local rawSpell = not isSecret(info.spellID) and tonumber(info.spellID) or nil
+            local sid = rawOverride or rawSpell
+            local slot = not isSecret(info.equipSlot) and tonumber(info.equipSlot) or nil
+            if slot and GetInventoryItemID then
+                local okItem, id = pcall(GetInventoryItemID, "player", slot)
+                if okItem and not isSecret(id) and id then
+                    out[#out + 1] = { type = "item", id = id, slot = slot }
+                end
             elseif sid and sid > 0 then
                 out[#out + 1] = { type = "spell", id = sid }
             end
@@ -680,6 +695,10 @@ local function dedupForRow(rowName, entries)
         local key = Bars.EntryKey(displayed[i])
         if key then seen[key] = true end
     end
+    for _, entry in ipairs(rp.rows2 and rp.rows2.displayed or {}) do
+        local key = Bars.EntryKey(entry)
+        if key then seen[key] = true end
+    end
     local out = {}
     for i = 1, #entries do
         local e = entries[i]
@@ -696,6 +715,10 @@ function CDM:ScanRow(rowName)
     if not cdmAvailable() then
         dlog("CDM:ScanRow(%s): CDM API unavailable", tostring(rowName))
         return false, "CDM API unavailable"
+    end
+    if C_Secrets and C_Secrets.ShouldAurasBeSecret and C_Secrets.ShouldAurasBeSecret() then
+        dlog("CDM:ScanRow(%s): CDM restricted in encounter", tostring(rowName))
+        return false, "CDM restricted in encounter"
     end
     if not CDM_CATEGORIES[rowName] then
         return false, "no CDM category for this row"
@@ -729,45 +752,93 @@ Bars.Scanner.CDM = CDM
 local TRINKET_SLOTS = { 13, 14 }
 local TRINKET_SLOT_SET = { [13] = true, [14] = true }
 
+local TrinketScanner = { pendingItems = {} }
+
+local function itemAlreadyDisplayedInTrinkets(itemID)
+    local rp = getRowProfile("Trinkets")
+    local displayed = rp and rp.displayed
+    if type(displayed) ~= "table" then return false end
+    for i = 1, #displayed do
+        local e = displayed[i]
+        if e and e.type == "item" and e.id == itemID then return true end
+    end
+    return false
+end
+
 local function readSlotIfOnUse(slot)
-    local itemID
-    do
-        local ok, v = pcall(GetInventoryItemID, "player", slot)
-        if ok then itemID = v end
+    local ok, itemID = pcall(GetInventoryItemID, "player", slot)
+    if not ok or isSecret(itemID) then return nil, nil, true end
+    if not itemID then
+        return nil, nil, TrinketScanner.worldSettling or not UnitExists("player")
     end
-    if type(itemID) ~= "number" or itemID <= 0 then return nil end
-    if not (C_Item and C_Item.GetItemSpell) then return nil end
-    local spellID
-    do
-        local ok, _name, sid = pcall(C_Item.GetItemSpell, itemID)
-        if ok then spellID = sid end
+    if C_Item.IsItemDataCachedByID and not C_Item.IsItemDataCachedByID(itemID) then
+        TrinketScanner.pendingItems[itemID] = true
+        if C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(itemID) end
+        return nil, nil, true
     end
-    if type(spellID) ~= "number" or spellID <= 0 then return nil end
-    return itemID, spellID
+    local readable, _, sid = pcall(C_Item.GetItemSpell, itemID)
+    if not readable or isSecret(sid) then return nil, nil, true end
+    if type(sid) == "number" and sid > 0 then return itemID, sid end
+    if not (C_TooltipInfo and C_TooltipInfo.GetInventoryItem and ITEM_SPELL_TRIGGER_ONUSE) then
+        return nil, nil, TrinketScanner.worldSettling and itemAlreadyDisplayedInTrinkets(itemID)
+    end
+    local read, tip = pcall(C_TooltipInfo.GetInventoryItem, "player", slot)
+    if not read or isSecret(tip) or not tip or isSecret(tip.lines) or not tip.lines or #tip.lines == 0 then
+        return nil, nil, true
+    end
+    local uncertain = false
+    local useType = Enum and Enum.TooltipDataLineType and Enum.TooltipDataLineType.ItemSpellTriggerOnUse
+    for _, line in ipairs(tip.lines) do
+        if useType and not isSecret(line.type) and line.type == useType then return itemID end
+        local label = line.leftText
+        if isSecret(label) then uncertain = true
+        elseif type(label) == "string" and label:sub(1, #ITEM_SPELL_TRIGGER_ONUSE) == ITEM_SPELL_TRIGGER_ONUSE then
+            return itemID
+        end
+    end
+    if TrinketScanner.worldSettling and itemAlreadyDisplayedInTrinkets(itemID) then
+        return nil, nil, true
+    end
+    return nil, nil, uncertain
 end
 
 local function readEquippedOnUseTrinkets()
-    local out = {}
+    local out, pending = {}, false
     for _, slot in ipairs(TRINKET_SLOTS) do
-        local itemID, spellID = readSlotIfOnUse(slot)
+        local itemID, spellID, incomplete = readSlotIfOnUse(slot)
+        pending = pending or incomplete
         if itemID then
             tinsert(out, { slot = slot, itemID = itemID, spellID = spellID })
         end
     end
-    return out
+    return out, pending
 end
 
-local TrinketScanner = {}
+function TrinketScanner:Settle()
+    self.generation = (self.generation or 0) + 1
+    local generation = self.generation
+    self.worldSettling = true
+    for _, delay in ipairs({0.5, 2, 5}) do
+        C_Timer.After(delay, function()
+            if generation ~= self.generation or not Bars._enabled then return end
+            if delay == 5 then self.worldSettling = nil end
+            self:Sync()
+        end)
+    end
+end
 
 function TrinketScanner:Sync()
+    if InCombatLockdown() then return false, "combat" end
     local rp = getRowProfile("Trinkets")
     if not rp then return false, "profile not ready" end
     local p = getBarsProfile() or {}
-    local trinkets = readEquippedOnUseTrinkets()
+    local trinkets, pending = readEquippedOnUseTrinkets()
+    self.awaitingItemData = pending
+    if pending then return true, "pending" end
 
     wipe(rp.candidates)
     for i = 1, #trinkets do
-        rp.candidates[i] = { type = "item", id = trinkets[i].itemID }
+        rp.candidates[i] = { type = "item", id = trinkets[i].itemID, slot = trinkets[i].slot }
     end
 
     if p.autoTrinkets == false then
@@ -777,14 +848,14 @@ function TrinketScanner:Sync()
 
     local desired = {}
     for i = 1, #trinkets do
-        desired[i] = { type = "item", id = trinkets[i].itemID }
+        desired[i] = { type = "item", id = trinkets[i].itemID, slot = trinkets[i].slot }
     end
 
     local cur = rp.displayed
     local changed = (#cur ~= #desired)
     if not changed then
         for i = 1, #desired do
-            if not entriesEqual(cur[i], desired[i]) then
+            if not entriesEqual(cur[i], desired[i]) or cur[i].id ~= desired[i].id then
                 changed = true
                 break
             end
@@ -796,6 +867,14 @@ function TrinketScanner:Sync()
         return true, "noop"
     end
 
+    for _, entry in ipairs(desired) do
+        for _, saved in ipairs(cur) do
+            if saved.type == "item" and saved.id == entry.id and (not saved.slot or saved.slot == entry.slot) then
+                ns._deepCopyMissing(entry, saved)
+                break
+            end
+        end
+    end
     wipe(rp.displayed)
     for i = 1, #desired do rp.displayed[i] = desired[i] end
     dlog("Trinkets:Sync: %d on-use trinkets equipped -> displayed updated", #desired)
@@ -810,10 +889,11 @@ end
 function TrinketScanner:Scan()
     local rp = getRowProfile("Trinkets")
     if not rp then return false, "profile not ready" end
-    local trinkets = readEquippedOnUseTrinkets()
+    local trinkets, pending = readEquippedOnUseTrinkets()
+    if pending then return true, "pending" end
     wipe(rp.candidates)
     for i = 1, #trinkets do
-        rp.candidates[i] = { type = "item", id = trinkets[i].itemID }
+        rp.candidates[i] = { type = "item", id = trinkets[i].itemID, slot = trinkets[i].slot }
     end
     dlog("Trinkets:Scan: %d on-use candidates", #rp.candidates)
     return true, #rp.candidates
@@ -1683,7 +1763,7 @@ local function syncAbilityBuff(icon)
     if timer and ns.Auras then
         local ids = ns.Auras:GetCooldownBuffFilter(timer.key)
         ns.TrackedAuras:SyncCooldownAura(icon, "player", ids,
-            timer.showText, timer.showSwipe, timer.style)
+            timer.showText, timer.showSwipe, timer.style, nil, timer.appearance)
     else
         ns.TrackedAuras:SyncCooldownAura(icon, "player")
     end
@@ -1713,17 +1793,19 @@ local function applyAbilityTimer(icon, entry, showText, showSwipe, rowStyle, row
         ns.TrackedAuras:SetupPlayerAuraCount(icon, VOID_VOLLEY_AURA_ID)
     end
     icon._debuffTimer = nil
-    if options and options.targetDebuffTimer then
+    local appearance
+    if options and (options.targetDebuffTimer or options.replaceWithBuff) then
         local width, height = getVisualProfileForRow(rowName)
         local border, color = rowIconBorderStyle(rowName)
-        icon._debuffTimer = {
-            showText = showText, showSwipe = showSwipe, style = style,
-            appearance = { width = width, height = height, border = border and (color or { 0, 0, 0, 1 }) or nil },
-        }
+        appearance = { width = width, height = height, border = border and (color or { 0, 0, 0, 1 }) or nil }
+    end
+    if options and options.targetDebuffTimer then
+        icon._debuffTimer = { showText = showText, showSwipe = showSwipe, style = style, appearance = appearance }
     end
     syncAbilityDebuff(icon, entry, icon._debuffTimer)
-    icon._buffTimer = options and options.replaceWithBuff
-        and { key = options.replaceWithBuff, showText = showText, showSwipe = showSwipe, style = style } or nil
+    icon._buffTimer = options and options.replaceWithBuff and {
+        key = options.replaceWithBuff, showText = showText, showSwipe = showSwipe, style = style, appearance = appearance,
+    } or nil
     syncAbilityBuff(icon)
 end
 
@@ -2371,8 +2453,17 @@ function Row:RefreshIcon(icon, entry, desat)
 
     elseif entry.type == "item" then
         local iid = entry.id
-        if entry.slot then iid = GetInventoryItemID("player", entry.slot) end
+        if entry.slot then
+            local equipped = GetInventoryItemID("player", entry.slot)
+            if isSecret(equipped) then return end
+            if self.name == "Trinkets" then
+                if equipped ~= entry.id and (equipped or not TrinketScanner.worldSettling) then iid = nil end
+            else
+                iid = equipped
+            end
+        end
         if not iid then
+            icon:SetDesaturated(false)
             icon:SetTexture(nil)
             icon:ClearCooldown()
             return
@@ -2386,28 +2477,29 @@ function Row:RefreshIcon(icon, entry, desat)
             return
         end
 
-        icon:SetDesaturated(false)
-
-        local start, duration
-        if C_Item and C_Item.GetItemCooldown then
-            local ok, s, d = pcall(C_Item.GetItemCooldown, iid)
-            if ok then start, duration = s, d end
+        local start, duration, enable
+        if entry.slot and GetInventoryItemCooldown then
+            start, duration, enable = GetInventoryItemCooldown("player", entry.slot)
+        elseif C_Item and C_Item.GetItemCooldown then
+            local ok, s, d, e = pcall(C_Item.GetItemCooldown, iid)
+            if ok then start, duration, enable = s, d, e end
         end
-        if (not start or not duration) and C_Container and C_Container.GetItemCooldown then
-            local ok, s, d = pcall(C_Container.GetItemCooldown, iid)
-            if ok then start, duration = s, d end
-        end
-        if (not start or not duration) and GetItemCooldown then
-            local ok, s, d = pcall(GetItemCooldown, iid)
-            if ok then start, duration = s, d end
+        if not isSecret(start) and not isSecret(duration) and (not start or not duration) and C_Container and C_Container.GetItemCooldown then
+            local ok, s, d, e = pcall(C_Container.GetItemCooldown, iid)
+            if ok then start, duration, enable = s, d, e end
         end
 
-        if not isSecret(start) and not isSecret(duration)
-           and type(start) == "number" and type(duration) == "number" and duration > 0 then
+        local restricted = isSecret(start) or isSecret(duration) or isSecret(enable)
+        local activeCD = restricted or (type(start) == "number" and type(duration) == "number"
+            and start > 0 and duration > 0 and (enable == nil or enable == 1) and (start + duration) > GetTime())
+        if not restricted then icon:SetDesaturated(false) end
+        if activeCD then
             local dur = getDurationFor(icon)
             if dur and dur.SetTimeFromStart then
                 local okSet = pcall(dur.SetTimeFromStart, dur, start, duration, 1)
                 if okSet then
+                    local allowDesat = not (self.keybindVisuals and self.keybindVisuals.desaturateCooldown == false)
+                    if not restricted then icon:SetDesaturated(allowDesat and entry.slot ~= nil and duration > 1.5) end
                     icon:SetCooldown(dur)
                 else
                     icon:ClearCooldown()
@@ -2570,6 +2662,7 @@ function Row:Enable()
         self.eventFrame = ef
         local row = self
         ef:SetScript("OnEvent", function(_, event, ...)
+            if event == "PLAYER_SPECIALIZATION_CHANGED" and (...) and (...) ~= "player" then return end
             if event == "SPELL_UPDATE_COOLDOWN" then
                 row:SnapshotCooldowns()
                 row:RequestRefresh()
@@ -2627,7 +2720,10 @@ function Row:Enable()
                     row.container:SetAlpha(countVisibleIcons(row.icons) > 0 and 1 or 0)
                     row:Layout()
                 end
-                if event == "PLAYER_REGEN_ENABLED" then row:ApplyVisualOptions() end
+                if event == "PLAYER_REGEN_ENABLED" then
+                    if row.name == "Trinkets" then TrinketScanner:Sync() end
+                    row:ApplyVisualOptions()
+                end
                 row:RequestRefresh()
                 return
             end
@@ -2635,12 +2731,6 @@ function Row:Enable()
                or event == "PLAYER_ENTERING_WORLD" then
                 wipe(_cdSnapshot)
                 wipe(_resourceGatedCache)
-                if row.name == "Trinkets" then
-                    local scanner = Bars.Scanner and Bars.Scanner.Trinkets
-                    if scanner and scanner.Sync then
-                        scanner:Sync()
-                    end
-                end
                 if row.name == "Consumables" then
                     local scanner = Bars.Scanner and Bars.Scanner.Consumables
                     if scanner and scanner.Sync then
@@ -2656,11 +2746,26 @@ function Row:Enable()
                 local slotID = ...
                 if row.name == "Trinkets" and TRINKET_SLOT_SET[slotID] then
                     local scanner = Bars.Scanner and Bars.Scanner.Trinkets
-                    if scanner and scanner.Sync then
+                    if scanner then
+                        scanner.worldSettling = nil
                         scanner:Sync()
                     end
                 end
                 row:RequestRefresh()
+                return
+            end
+            if event == "ITEM_DATA_LOAD_RESULT" then
+                local itemID, success = ...
+                if TrinketScanner.pendingItems[itemID] then
+                    TrinketScanner.pendingItems[itemID] = nil
+                    if success then TrinketScanner:Sync() end
+                end
+                return
+            end
+            if event == "SPELL_DATA_LOAD_RESULT" or event == "SPELL_TEXT_UPDATE" then
+                if row.name == "Trinkets" and (TrinketScanner.worldSettling or TrinketScanner.awaitingItemData) then
+                    TrinketScanner:Sync()
+                end
                 return
             end
             if event == "BAG_UPDATE_DELAYED" then
@@ -2690,6 +2795,22 @@ function Row:Enable()
                     if scanner and scanner.Sync then
                         scanner:Sync()
                     end
+                elseif row.name == "Trinkets" then
+                    if event == "CHALLENGE_MODE_START" and row.icons then
+                        for i = 1, #row.icons do
+                            local icon = row.icons[i]
+                            if icon then
+                                if icon.ClearCooldown then icon:ClearCooldown() end
+                                if icon.SetDesaturated then icon:SetDesaturated(false) end
+                            end
+                        end
+                    end
+                    TrinketScanner:Sync()
+                    if C_Timer and C_Timer.After then
+                        C_Timer.After(0.5, function()
+                            if row._enabled then row:RequestRefresh() end
+                        end)
+                    end
                 end
                 row:RequestRefresh()
                 return
@@ -2703,6 +2824,13 @@ function Row:Enable()
     self.eventFrame:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
     if self.name == "Consumables" then
         self.eventFrame:RegisterEvent("BAG_UPDATE_DELAYED")
+    end
+    if self.name == "Trinkets" then
+        self.eventFrame:RegisterEvent("ITEM_DATA_LOAD_RESULT")
+        self.eventFrame:RegisterEvent("SPELL_DATA_LOAD_RESULT")
+        self.eventFrame:RegisterEvent("SPELL_TEXT_UPDATE")
+    end
+    if self.name == "Trinkets" or self.name == "Consumables" then
         self.eventFrame:RegisterEvent("ENCOUNTER_END")
         self.eventFrame:RegisterEvent("CHALLENGE_MODE_START")
     end
@@ -2793,7 +2921,7 @@ function Bars:AddEntry(rowName, entry)
     local rp = getRowProfile(rowName)
     if not rp then return false, "profile not ready" end
     if not (entry and entry.type and entry.id) then return false, "bad entry" end
-    if findEntry(rp.displayed, entry) then
+    if findEntry(rp.displayed, entry) or findEntry(rp.rows2 and rp.rows2.displayed, entry) then
         return false, "already in row"
     end
     local clean = { type = entry.type, id = entry.id, slot = entry.slot }
@@ -3187,6 +3315,7 @@ function Bars:_ResyncScope()
     getRowsForScope(newKey)
     self:_SeedScope()
     dlog("scope changed: %s -> %s", tostring(oldKey), tostring(newKey))
+    TrinketScanner:Sync()
     if ConsumablesScanner and ConsumablesScanner.Sync then
         ConsumablesScanner:Sync()
     end
@@ -3306,14 +3435,8 @@ function Bars:OnEnable(_, profile)
     self:SyncCustomRows()
 
     if self.rows["Trinkets"] and TrinketScanner and TrinketScanner.Sync then
+        TrinketScanner:Settle()
         TrinketScanner:Sync()
-        if C_Timer and C_Timer.After then
-            C_Timer.After(1.0, function()
-                if Bars._enabled and TrinketScanner and TrinketScanner.Sync then
-                    TrinketScanner:Sync()
-                end
-            end)
-        end
     end
 
     if self.rows["Consumables"] and ConsumablesScanner and ConsumablesScanner.Sync then
@@ -3334,7 +3457,10 @@ function Bars:OnEnable(_, profile)
         local ef = self._scopeEventFrame
         local mod = self
         ef:SetScript("OnEvent", function(_, event, ...)
+            if event == "PLAYER_SPECIALIZATION_CHANGED" and (...) and (...) ~= "player" then return end
+            if event == "PLAYER_ENTERING_WORLD" then TrinketScanner:Settle() end
             mod:_ResyncScope()
+            if event == "PLAYER_ENTERING_WORLD" then TrinketScanner:Sync() end
         end)
         ef:RegisterEvent("PLAYER_SPECIALIZATION_CHANGED")
         ef:RegisterEvent("PLAYER_ENTERING_WORLD")
@@ -3347,6 +3473,7 @@ function Bars:OnEnable(_, profile)
         local ef = self._procEventFrame
         local mod = self
         ef:SetScript("OnEvent", function(_, event, ...)
+            if event == "PLAYER_SPECIALIZATION_CHANGED" and (...) and (...) ~= "player" then return end
             local spellID = ...
             if event == "SPELL_ACTIVATION_OVERLAY_GLOW_SHOW" then
                 if type(spellID) == "number" and not isSecret(spellID) then
@@ -3373,6 +3500,7 @@ function Bars:OnEnable(_, profile)
         local ef = self._mirrorEventFrame
         ef:UnregisterAllEvents()
         ef:SetScript("OnEvent", function(_, event, baseID, overrideID)
+            if event == "PLAYER_SPECIALIZATION_CHANGED" and baseID and baseID ~= "player" then return end
             _mirrorMapDirty = true
             self._pressIndex = nil
             if event == "COOLDOWN_VIEWER_SPELL_OVERRIDE_UPDATED" then

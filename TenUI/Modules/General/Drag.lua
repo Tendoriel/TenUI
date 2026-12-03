@@ -42,12 +42,14 @@ end
 QoLDrag.CenterOffset = centerOffset
 
 function QoLDrag.Attach(frame, getOpts, onStop)
+    frame._tenuiDragOptions = getOpts
     frame:SetMovable(true)
     frame:RegisterForDrag("LeftButton")
     frame:SetClampedToScreen(true)
 
     frame:SetScript("OnDragStart", function(self)
         if self._locked ~= false then return end
+        if ns.EditMode then ns.EditMode:RecordMove() end
         self._dragging = true
         self:StartMoving()
         self:SetScript("OnUpdate", function(s)

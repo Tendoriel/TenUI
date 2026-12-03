@@ -55,10 +55,11 @@ def write_release(destination, files):
     with tempfile.NamedTemporaryFile(dir=destination.parent, delete=False) as temp:
         scratch = Path(temp.name)
     try:
-        # Stored entries keep the same bytes across platforms and zlib versions.
-        with zipfile.ZipFile(scratch, "w", compression=zipfile.ZIP_STORED) as archive:
+        # Stable order, file attributes and timestamps make repeated builds reproducible.
+        with zipfile.ZipFile(scratch, "w", compression=zipfile.ZIP_DEFLATED) as archive:
             for name, content in sorted(files.items()):
                 entry = zipfile.ZipInfo(f"TenUI/{name}", ZIP_DATE)
+                entry.compress_type = zipfile.ZIP_DEFLATED
                 entry.create_system = 3
                 entry.external_attr = 0o100644 << 16
                 archive.writestr(entry, content)

@@ -185,7 +185,6 @@ end
 local visFrame = CreateFrame("Frame", "TenUIVisibilityFrame")
 visFrame:RegisterEvent("PLAYER_REGEN_DISABLED")
 visFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
-visFrame:RegisterEvent("PLAYER_TARGET_CHANGED")
 visFrame:RegisterEvent("PLAYER_MOUNT_DISPLAY_CHANGED")
 visFrame:RegisterEvent("PLAYER_CAN_GLIDE_CHANGED")
 visFrame:RegisterEvent("ZONE_CHANGED_NEW_AREA")
@@ -194,7 +193,9 @@ visFrame:RegisterEvent("GROUP_ROSTER_UPDATE")
 visFrame:RegisterEvent("UPDATE_SHAPESHIFT_FORM")
 
 visFrame:SetScript("OnEvent", function(_, event)
-    if event == "PLAYER_REGEN_DISABLED" then
+    if event == "PLAYER_ENTERING_WORLD" then
+        Visibility._inCombat = InCombatLockdown() and true or false
+    elseif event == "PLAYER_REGEN_DISABLED" then
         Visibility._inCombat = true
     elseif event == "PLAYER_REGEN_ENABLED" then
         Visibility._inCombat = false
@@ -203,6 +204,7 @@ visFrame:SetScript("OnEvent", function(_, event)
 end)
 
 ns:RegisterMessage("SAVEDVARS_READY", function()
+    Visibility._inCombat = InCombatLockdown() and true or false
     Visibility:ScheduleUpdate()
 end)
 

@@ -71,17 +71,32 @@ current.modules.CastBar.width = 101
 assert(ns:ImportProfile(allWire, "InheritSelection", true, {appearance=true}))
 assert(ns.db.profiles.InheritSelection.modules.CastBar.width == 101)
 assert(not ns:ImportProfile(allWire, "Empty", true, {}))
-local kind = "raid"
+local kind, liveSpec = "raid", 267
+ns.GetLiveSpecID = function() return liveSpec end
 IsInInstance = function() return kind ~= "none", kind end
 ns.charDb = {}
 ns.db.contentProfiles = {raid="Legacy", none="ResourcesOnly"}
 assert(ns:ResolveActiveProfile() == "Legacy")
 assert(ns:SetActiveProfile("Inherited"))
 assert(ns.charDb.manualContent == "raid")
+liveSpec = nil
 ns._manualContent = nil -- a reload keeps character SavedVariables only
 assert(ns:ResolveActiveProfile() == "Inherited")
+liveSpec = 267
 kind = "none"
 assert(ns:ResolveActiveProfile() == "ResourcesOnly")
 kind = "raid"
 assert(ns:ResolveActiveProfile() == "Legacy")
 print("PASS appearance, snapping, full and partial selections, inheritance and manual content overrides")
+
+local override
+local defaults = { secondary = { width = 100, height = 8 }, specColors = { MAGE_1 = { 1, 0, 0 } } }
+local function base() return defaults end
+ns.GetSpecScope = function(_, _, create) assert(not create) return override end
+assert(ns:GetSpecBlock("resources", base, true, {"specColors"}) == defaults)
+assert(loadfile("TenUI/Core/ModuleSystem.lua"))("TenUI", ns)
+override = { secondary = { width = 72 } }
+local scoped = ns:GetSpecBlock("resources", base, false, {"specColors"})
+assert(scoped == override and scoped.secondary.width == 72 and scoped.secondary.height == 8)
+assert(defaults.secondary.width == 100 and scoped.specColors == defaults.specColors)
+print("PASS specialization inheritance and partial resource overrides")

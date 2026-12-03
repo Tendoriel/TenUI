@@ -1,5 +1,76 @@
 # Changelog
 
+## [0.7.0] - 2026-12-03
+
+For WoW Retail Midnight 12.1.7 (Interface 120107).
+
+### Tracked Icons and cooldowns
+
+- Added **Maximum Stacks** to each player buff in Tracked Icons, including trinket procs. Set the buff’s stack cap, choose a slow pulse, fast pulse or steady outline, pick a color and preview it. The effect is opt-in and follows the buff when you swap trinket slots. Blizzard’s native aura bar drives the outline in combat.
+- Unequipping a trinket clears its tracked proc. Replacing an on-use item with a passive one clears the old icon while item data loads. Equipped on-use trinkets retain their cooldown shading when combat restricts timer values.
+- Fixed duplicate cooldown entries across the first and second rows. Improved keybind lookup for stance and bonus action bars and for equipment macros.
+- Tracked Icons and Bars reuse the pandemic pulse animation when switching styles. Cooldown and aura tracking avoid calling Blizzard viewer data methods during combat.
+- Combat potion, health potion and healthstone rows in the Cooldown Manager catalog now show their name and icon instead of `aura:nil`.
+- Cooldown Manager candidates are grouped by spellbook section: Specialization, Class, Racial, General and Other, each under a one-line caption with its count. A single group shows no caption.
+- Show Known Spells Only and candidate grouping now use the active spellbook, including learned overrides, racial variants and hidden spell slots. Filtering by source keeps spells shared by the spellbook and Blizzard CDM.
+- When a cooldown is replaced by an active player buff, the buff icon keeps the row’s size, crop and border, and the hotkey and stack text stay on top of it.
+
+### Resources, reminders and profiles
+
+- Fixed Ready Check weapon-enchant detection and updated the Midnight flask, augment rune and potion lists.
+- Resource thresholds and stack labels handle restricted values. Changing native resource bar colors, textures or fonts reuses the existing bar.
+- HUD visibility picks up the current combat state after a reload. Specialization changes on other players no longer trigger a HUD rebuild.
+- Cast bar and resource options respect existing specialization overrides. Module reset commands use the profile backup path and are blocked in combat.
+- The Primary Bar Color swatch shows the actual mana color for mana users instead of grey.
+- Resource preview follows Primary and Secondary width and height changes. Primary text and secondary size controls have their own subheadings.
+- Each secondary point (combo points, soul shards, holy power, chi, arcane charges, essence, Maelstrom Weapon stacks and other stack pips) can have its own color, per specialization, from one compact row of swatches. Right-click a swatch to restore the default. Death Knights get separate Ready and Recharging rune colors.
+- Changing Resources options no longer paints recharging runes in the ready color until the next rune update.
+
+### Edit Mode and options
+
+- Corrected drag coordinates on a scaled HUD. Class, stealth, talent and combat reminders can be positioned in Edit Mode and included in Undo and Cancel.
+- Added Skyriding HUD preview, a notice when Blizzard Cooldown Manager is disabled, and feedback when a profile action is unavailable in combat.
+- Improved dropdown dismissal, long labels, glow previews and search popup handling. The debug window now has Pause/Resume, text selection and a platform-specific copy hint.
+- Multi-line help text no longer cuts off its second line. Glow Max Stacks style and color now share one row like Proc and Ready, and the Glow help text names the right Cooldown Manager tabs. Hovering a dropdown whose value is cut off shows the full value.
+- The Skyriding description now sits under its heading, and the Test on HUD button sits after the visibility checkboxes and explains why it can't run in combat or when the HUD is disabled. Group Layout buttons line up with the Cooldown Manager and Scanner tabs. The Information module list is no longer indented.
+- An open dropdown no longer captures movement and keybinds in combat. It closes when combat starts or the options window hides.
+- The Midnight illustration fills the settings window from edge to edge. Both portraits keep their proportions behind the navigation, header and footer. The window scale control moved to the footer, which leaves the header clasp clear. Tabs, previews and section headers share one left and right edge on every page.
+- Updated the header logo and minimap icon to match the Astral Crest concept. The header clasp retains its shape and the footer controls sit inside the frame. A separate square icon is available for CurseForge.
+- Help text has more line spacing, the second profile name field explains that it is for copying or renaming, and empty aura and candidate lists line up with their rows.
+- Skyriding preview on the ground shows a sample speed on both sides of the Thrill threshold.
+- The Dragon Riding page has a pinned live preview of the Skyriding HUD that follows every setting there. It shows speed crossing the Thrill marker, refilling charges and the Whirling Surge countdown.
+- Cast Bar settings tabs are renamed to **Bar** and **Text & Colors**.
+- Zone changes no longer re-apply anchors that are attached to another anchor or match the Essential Cooldowns width. Opening Layout no longer writes a spec copy of the anchor.
+- `/tenui probe` reports a result in combat instead of failing on a restricted value.
+
+## [0.6.6] - 2026-11-30
+
+For WoW Retail Midnight 12.1.5 (Interface 120105).
+
+### Trinkets and Mythic+
+
+- Equipped on-use trinkets stay on the Trinkets bar when zoning into Mythic+ dungeons or reloading before item and tooltip data finish loading. Existing icons remain in place while data settles.
+- Hybrid trinkets that pair a passive effect with an on-use ability are detected from their tooltip. Active trinkets desaturate while on cooldown and clear stale cooldown swipes when a Mythic+ key starts or an encounter resets.
+- Trinket proc buffs and group buffs now appear in Tracked Icons and Tracked Bars, keeping their resolved spell name and icon during restricted combat encounters.
+- Essential Cooldowns retains shared class abilities, racials and active equipment slots when seeding from Blizzard Cooldown Manager. Keybind labels also recognize trinket macros with combat or target conditions.
+
+### Cooldown Manager and tracked auras
+
+- **Show Known Spells Only** now persists across reloads and logins in both Cooldown Manager and Tracked Auras.
+- **Open Blizzard Cooldown Manager** opens Blizzard’s panel in a single click, hiding TenUI while you edit your lists and reopening it automatically when you close Blizzard’s window.
+- Tracked Icons and Tracked Bars show each aura’s source (`CDM: Bar`, `CDM: Icon`, `CDM: Off`, `TenUI: Bar`, `TenUI: Icon`) and let you move an aura between icons and bars in one click without leaving TenUI.
+
+### Options, profiles and layout
+
+- Cast Bar places **Bar Font** on **Typography & State Colors**, and resource text-anchor menus omit icon-only positions. Nine-point anchor pickers and header action buttons keep their alignment and hover styling.
+- **Reset All Anchors** asks for confirmation, saves an **Undo** snapshot in Profiles, and refreshes the open Layout controls immediately. Search opens a compatible anchor when jumping to text style settings.
+- Manually chosen profiles survive full game logins as well as UI reloads, and changing a **Content Auto-Switch** rule applies right away.
+
+### HUD actions, resources and reminders
+
+- Clickable consumable and reminder icons stay aligned and responsive after leaving Edit Mode or changing layout and visibility settings. Hidden anchors no longer intercept clicks.
+- The Arcane Soul indicator guards font updates during restricted Mythic+ and raid windows. Stealth & Movement Reminders keep the Warlock **Burning Rush** indicator ready when dismounting into combat.
+
 ## [0.6.5] - 2026-11-28
 
 For WoW Retail Midnight 12.1.5 (Interface 120105).

@@ -54,6 +54,7 @@ function methods:Show() self.shown = true end
 function methods:SetShown(shown) self.shown = shown end
 function methods:IsShown() return self.shown end
 function methods:CreateTexture() return widget() end
+function methods:SetEnabled(enabled) self.enabled = enabled end
 function methods:SetUnit(unit) assert(unit == "player") end
 function methods:AddAuraSlot(key, filter, config)
     assert(key == "burningRush" and filter == "HELPFUL")
@@ -85,7 +86,7 @@ local function enableReminder()
     return ns.StealthTracking
 end
 local reminder = enableReminder()
-assert(reminder._rushContainer.shown and not reminder.frame.rushSlot.icon.shown)
+assert(reminder._rushContainer.enabled and reminder._rushContainer.shown and not reminder.frame.rushSlot.icon.shown)
 reminder:SetUnlocked(true)
 assert(not reminder._rushContainer.shown and reminder.frame.rushSlot.icon.shown)
 reminder:SetUnlocked(false)

@@ -196,6 +196,7 @@ local function ensureRushContainer()
                 button:SetIcon(icon)
             end,
         })
+        container:SetEnabled(true)
     end)
     if ok then
         StealthTracking._rushContainer = container
@@ -219,6 +220,7 @@ local function update()
         return
     end
 
+    if not testing and playerClass() == "WARLOCK" and o.warlockBurningRush then ensureRushContainer() end
     if not testing then
         if o.hideWhileMounted and (IsMounted() or (ns.DragonRiding and ns.DragonRiding:IsOnSkyridingMount())) then
             f:Hide()
@@ -261,7 +263,6 @@ local function update()
     end
 
     layout(showStealth, showRush)
-    if showRush and not testing then ensureRushContainer() end
     local rushContainer = StealthTracking._rushContainer
     if rushContainer then
         rushContainer:SetShown(showRush and not testing)
@@ -328,6 +329,7 @@ function StealthTracking:CenterHorizontally()
 end
 
 local LIFECYCLE_EVENTS = {
+    "ADDON_RESTRICTION_STATE_CHANGED",
     "PLAYER_ENTERING_WORLD",
     "UPDATE_STEALTH",
     "UPDATE_SHAPESHIFT_FORM",

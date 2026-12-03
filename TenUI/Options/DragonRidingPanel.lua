@@ -41,12 +41,41 @@ local function setSub(key, field, v)
     c[key][field] = v
 end
 
+local PREVIEW_H = 72
+local _preview
+
+local function refreshPreview()
+    if _preview then pcall(_preview.RefreshPreview, _preview) end
+end
+
 local function rebuild()
     if ns.dragonRidingRebuild then ns.dragonRidingRebuild() end
+    refreshPreview()
 end
 
 local function redraw()
     if ns.dragonRidingRedraw then ns.dragonRidingRedraw() end
+    refreshPreview()
+end
+
+local function buildPreview()
+    _preview = nil
+    ns.Options:ClearPinnedHeader("dragonriding")
+    local pinned = ns.Options:GetPinnedHeader("dragonriding", PREVIEW_H)
+    if not (pinned and ns.DragonRiding and ns.DragonRiding.CreatePreview) then return end
+    local block = CreateFrame("Frame", nil, pinned)
+    block:SetPoint("TOPLEFT", pinned, "TOPLEFT", 12, 0)
+    block:SetPoint("BOTTOMRIGHT", pinned, "BOTTOMRIGHT", -12, 0)
+    ns.UI.SkinPanel(block)
+    local ok, view = pcall(ns.DragonRiding.CreatePreview, ns.DragonRiding, block)
+    if not ok then
+        block:Hide()
+        ns.Options:GetPinnedHeader("dragonriding", 0)
+        return
+    end
+    _preview = view
+    block:SetScript("OnSizeChanged", refreshPreview)
+    refreshPreview()
 end
 
 local function colorGetter(key)
@@ -78,9 +107,9 @@ local function buildDragonRidingPage(sc)
     local C = ns.UI
     if not C then return end
     local children = {}
+    buildPreview()
 
     children[#children + 1] = C.CreateSection(sc, "Dragon Riding")
-
     children[#children + 1] = C.CreateHelpText(sc,
         "Skyriding HUD: glide speed, Skyward Ascent / Second Wind charges and Whirling Surge cooldown. Shown only while on a skyriding mount.")
 
@@ -95,6 +124,15 @@ local function buildDragonRidingPage(sc)
     children[#children + 1] = C.CreateCheckBox(sc, "Show in Instances (M+/Raid/Dungeon)",
         function() return getField("showInstances") == true end,
         function(v) setField("showInstances", v) rebuild() end)
+
+    children[#children + 1] = C.CreateButton(sc, "Test on HUD (6 seconds)", function()
+        local module = ns.DragonRiding
+        if InCombatLockdown() then UIErrorsFrame:AddMessage("TenUI: the Skyriding preview is unavailable in combat.", 1, 0.5, 0.4) return end
+        if not module or not module._enabled then UIErrorsFrame:AddMessage("TenUI: enable the Dragon Riding HUD to preview it.", 1, 0.5, 0.4) return end
+        module._previewUntil = GetTime() + 6
+        module:UpdateVisibility()
+        C_Timer.After(6, function() module:UpdateVisibility() end)
+    end)
 
     children[#children + 1] = C.CreateSubSection(sc, "Layout")
 

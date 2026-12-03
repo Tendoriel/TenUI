@@ -30,7 +30,7 @@ function Native.Prepare(bar, auraID, maxApplications, texture, color, fontStyle,
         states[frame] = state
     end
 
-    local key = auraID .. "/" .. (maxApplications or "duration")
+    local key = auraID .. "/" .. (maxApplications or "duration") .. (fontStyle and "/text" or "") .. (label and "/label" or "")
     local slot = state.slots[key]
     local restricted = C_Secrets and C_Secrets.ShouldAurasBeSecret and C_Secrets.ShouldAurasBeSecret()
     if InCombatLockdown() or (slot and slot.container and restricted) then
@@ -48,6 +48,35 @@ function Native.Prepare(bar, auraID, maxApplications, texture, color, fontStyle,
     if slot and slot.failedAppearance == appearance and slot.failedRestricted == restricted
         and GetTime() < slot.retryAfter then return slot.container end
 
+    if slot and slot.container then
+        local ok = pcall(function()
+            local container = slot.container
+            container:ClearAllPoints()
+            container:SetPoint("TOPLEFT", frame, "TOPLEFT", inset, -inset)
+            container:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -inset, inset)
+            slot.fill:SetStatusBarTexture(texture)
+            slot.fill:SetStatusBarColor(r, g, b, a)
+            if fontStyle and slot.text then
+                local font, size, flags, point, x, y, justify = unpack(fontStyle)
+                ns.Pixel.SetFont(slot.text, font, size, flags)
+                slot.text:ClearAllPoints()
+                slot.text:SetPoint(point, slot.fill, point, x, y)
+                slot.text:SetJustifyH(justify)
+                if slot.name then
+                    ns.Pixel.SetFont(slot.name, font, size, flags)
+                    slot.name:SetText(label)
+                end
+            end
+        end)
+        if ok then
+            slot.appearance = appearance
+            slot.failedAppearance = nil
+        else
+            slot.failedAppearance, slot.failedRestricted, slot.retryAfter = appearance, restricted, GetTime() + 5
+        end
+        return slot.container
+    end
+    slot = slot or {}
     local container
     local ok, err = pcall(function()
         container = CreateFrame("AuraContainer", nil, frame, "CustomAuraContainerTemplate")
@@ -64,6 +93,7 @@ function Native.Prepare(bar, auraID, maxApplications, texture, color, fontStyle,
                 button:SetMouseMotionEnabled(false)
 
                 local fill = CreateFrame("StatusBar", nil, button)
+                slot.fill = fill
                 fill:SetAllPoints(button)
                 fill:SetStatusBarTexture(texture)
                 fill:SetStatusBarColor(r, g, b, a)
@@ -80,11 +110,13 @@ function Native.Prepare(bar, auraID, maxApplications, texture, color, fontStyle,
                 if not fontStyle then return end
                 local font, size, flags, point, x, y, justify = unpack(fontStyle)
                 local text = fill:CreateFontString(nil, "OVERLAY")
+                slot.text = text
                 ns.Pixel.SetFont(text, font, size, flags)
                 text:SetPoint(point, fill, point, x, y)
                 text:SetJustifyH(justify)
                 if label then
                     local name = fill:CreateFontString(nil, "OVERLAY")
+                    slot.name = name
                     ns.Pixel.SetFont(name, font, size, flags)
                     name:SetPoint("LEFT", fill, "LEFT", 4, 0)
                     name:SetText(label)
@@ -109,8 +141,8 @@ function Native.Prepare(bar, auraID, maxApplications, texture, color, fontStyle,
         if ns.Debug and ns.Debug.Warn then ns.Debug:Warn("[Resources] native aura bar: %s", tostring(err)) end
         return slot.container
     end
-    if slot and slot.container then slot.container:Hide() end
-    state.slots[key] = { container = container, appearance = appearance }
+    slot.container, slot.appearance, slot.failedAppearance = container, appearance, nil
+    state.slots[key] = slot
     return container
 end
 

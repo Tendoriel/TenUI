@@ -16,7 +16,7 @@ local WIN_W          = 920
 local WIN_H          = 640
 local SIDEBAR_W      = 160
 local HEADER_H       = 40
-local FOOTER_H       = 28
+local FOOTER_H       = 36
 local SCROLL_PAD_TOP = 8
 local GRAB_MARGIN    = 80
 local PINNED_GAP     = 8
@@ -161,7 +161,10 @@ function Options:_BuildWindow()
 
     local f = CreateFrame("Frame", "TenUIOptionsFrame", UIParent)
     tinsert(UISpecialFrames, "TenUIOptionsFrame")
-    f:SetScript("OnHide", function() Options._isOpen = false end)
+    f:SetScript("OnHide", function()
+        Options._isOpen = false
+        UI.CloseDropdownPopup()
+    end)
     f:SetSize(WIN_W, WIN_H)
     f:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
     f:SetMovable(true)
@@ -232,33 +235,6 @@ function Options:_BuildWindow()
     debugBtn:HookScript("OnLeave", function() GameTooltip:Hide() end)
     f.debugBtn = debugBtn
 
-    local function makeScaleStepBtn(label, delta)
-        local b = UI.CreateCompactButton(header, label, function()
-            applyOptionsScale(getSavedOptionsScale() + delta)
-        end, 18)
-        b:SetHeight(20)
-        b:HookScript("OnEnter", function(self)
-            GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
-            GameTooltip:SetText("Window Scale\nResizes only this window (60-150%)", 1, 1, 1, 1, true)
-            GameTooltip:Show()
-        end)
-        b:HookScript("OnLeave", function() GameTooltip:Hide() end)
-        return b
-    end
-
-    local scalePlusBtn = makeScaleStepBtn("+", SCALE_STEP)
-    scalePlusBtn:SetPoint("RIGHT", debugBtn, "LEFT", -10, 0)
-
-    local scaleLabel = UI.Text(header, UI.Fonts.value, Theme.color.textDim)
-    scaleLabel:SetPoint("RIGHT", scalePlusBtn, "LEFT", -3, 0)
-    scaleLabel:SetWidth(34)
-    scaleLabel:SetJustifyH("CENTER")
-    scaleLabel:SetText(math.floor(getSavedOptionsScale() * 100 + 0.5) .. "%")
-    f.scaleLabel = scaleLabel
-
-    local scaleMinusBtn = makeScaleStepBtn("-", -SCALE_STEP)
-    scaleMinusBtn:SetPoint("RIGHT", scaleLabel, "LEFT", -3, 0)
-
     local sidebar = CreateFrame("Frame", nil, f)
     sidebar:SetPoint("TOPLEFT",    f, "TOPLEFT",    0, -HEADER_H - 6)
     sidebar:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, FOOTER_H)
@@ -295,9 +271,38 @@ function Options:_BuildWindow()
     local footer = UI.CreateFooter(f, "TenUI v" .. tostring(ns.version or "0.1.0") .. "  |  /tenui help for commands", { height = FOOTER_H })
 
     f.resetPage = UI.CreateCompactButton(footer, "Reset section", confirmPageReset, 104)
-    f.resetPage:SetPoint("RIGHT", footer, "RIGHT", -8, 0)
+    f.resetPage:SetPoint("RIGHT", footer, "RIGHT", -40, 2)
     f.resetPage:SetHeight(20)
     f.resetPage:Hide()
+
+    -- Window scale lives in the footer so the header centre stays clear for the clasp.
+    local function makeScaleStepBtn(label, delta)
+        local b = UI.CreateCompactButton(footer, label, function()
+            applyOptionsScale(getSavedOptionsScale() + delta)
+        end, 18)
+        b:SetHeight(20)
+        b:HookScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
+            GameTooltip:SetText("Window Scale\nResizes only this window (60-150%)", 1, 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        b:HookScript("OnLeave", function() GameTooltip:Hide() end)
+        return b
+    end
+
+    local scaleMinusBtn = makeScaleStepBtn("-", -SCALE_STEP)
+    scaleMinusBtn:SetPoint("LEFT", footer, "LEFT", 40, 2)
+
+    local scaleLabel = UI.Text(footer, UI.Fonts.value, Theme.color.textDim)
+    scaleLabel:SetPoint("LEFT", scaleMinusBtn, "RIGHT", 3, 0)
+    scaleLabel:SetWidth(34)
+    scaleLabel:SetJustifyH("CENTER")
+    scaleLabel:SetText(math.floor(getSavedOptionsScale() * 100 + 0.5) .. "%")
+    f.scaleLabel = scaleLabel
+
+    local scalePlusBtn = makeScaleStepBtn("+", SCALE_STEP)
+    scalePlusBtn:SetPoint("LEFT", scaleLabel, "RIGHT", 3, 0)
+
     _frame = f
     _built = true
 
@@ -410,7 +415,11 @@ function Options:LayoutSettingsTabs(page, sc, children, names, starts, previewHe
     local header = self:GetPinnedHeader(page, (previewHeight or 0) + 29)
     local ui = ns:GetUIState()
     ui.settingsTabs = ui.settingsTabs or {}
-    local selected = ui.settingsTabs[page] or names[1]
+    local selected = names[1]
+    -- A tab saved under an older name falls back to the first tab.
+    for _, name in ipairs(names) do
+        if name == ui.settingsTabs[page] then selected = name end
+    end
     local buttons, groups = {}, {}
     local group = names[1]
     for _, child in ipairs(children) do
@@ -459,7 +468,7 @@ function Options:LayoutSettingsTabs(page, sc, children, names, starts, previewHe
     for _, name in ipairs(names) do
         local button = ns.UI.CreateTabButton(header, name, function() show(name) end)
         if prev then button:SetPoint("LEFT", prev, "RIGHT", 4, 0)
-        else button:SetPoint("BOTTOMLEFT", header, "BOTTOMLEFT", 8, 0) end
+        else button:SetPoint("BOTTOMLEFT", header, "BOTTOMLEFT", 12, 0) end
         peers[#peers+1] = button
         buttons[name], prev = button, button
     end
@@ -470,6 +479,13 @@ function Options:LayoutSettingsTabs(page, sc, children, names, starts, previewHe
         if groups[child] and groups[child] ~= "shared" and (selected ~= groups[child] or placement) then show(groups[child]) end
     end
     show(buttons[selected] and selected or names[1])
+end
+
+function Options:AddCooldownNotice(parent, rows)
+    if C_CVar.GetCVarBool("cooldownViewerEnabled") == false then
+        rows[#rows + 1] = ns.UI.CreateHelpText(parent,
+            "Blizzard Cooldown Manager is off. Enable it in Options > Gameplay > Gameplay Enhancements to sync tracked spells and auras.")
+    end
 end
 
 function Options:BuildCooldownHeader(page, selected, height)
@@ -488,7 +504,7 @@ function Options:BuildCooldownHeader(page, selected, height)
         if prev then
             button:SetPoint("LEFT", prev, "RIGHT", 4, 0)
         else
-            button:SetPoint("TOPLEFT", header, "TOPLEFT", 8, 0)
+            button:SetPoint("TOPLEFT", header, "TOPLEFT", 12, 0)
         end
         button:SetSelected(key == selected)
         peers[#peers+1] = button
@@ -503,8 +519,8 @@ function Options:CreateCooldownStrip(header, offset, callbacks, emptyText)
     local iconSize, padding = 32, 4
     local stride = iconSize + padding
     local strip = CreateFrame("Frame", nil, header)
-    strip:SetPoint("TOPLEFT", header, "TOPLEFT", 8, offset)
-    strip:SetPoint("TOPRIGHT", header, "TOPRIGHT", -8, offset)
+    strip:SetPoint("TOPLEFT", header, "TOPLEFT", 12, offset)
+    strip:SetPoint("TOPRIGHT", header, "TOPRIGHT", -12, offset)
     C.SkinPanel(strip)
 
     local buttons, lanes, selected = {}, {}, {}

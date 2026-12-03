@@ -82,7 +82,7 @@ local function anchorParent()
 end
 
 local function cursorCenterRelative()
-    local scale = UIParent:GetEffectiveScale()
+    local scale = anchorParent():GetEffectiveScale()
     if not scale or scale == 0 then scale = 1 end
     local mx, my = GetCursorPosition()
     mx = mx / scale
@@ -150,11 +150,24 @@ local function overlay_OnUpdate(self)
 end
 
 local session, previous, toolbar
+local movableReminders = { "ClassReminders", "CombatAlerts", "StealthTracking", "TalentReminder" }
+local previousLocks = {}
 local function capture()
     local p = ns:GetProfile()
     local scope = p.specScopes and p.specScopes[ns:GetSpecScopeKey()]
-    return { profile = p, spec = ns:GetSpecScopeKey(), base = CopyTable(p.anchors or {}),
+    local positions = {}
+    for _, key in ipairs(movableReminders) do
+        local mod = ns[key]
+        local frame = mod and (mod.frame or mod.banner)
+        local opts = frame and frame._tenuiDragOptions and frame._tenuiDragOptions()
+        if opts then positions[key] = { opts.point, opts.x, opts.y } end
+    end
+    return { profile = p, spec = ns:GetSpecScopeKey(), positions = positions, base = CopyTable(p.anchors or {}),
         scoped = scope and scope.anchors and CopyTable(scope.anchors) }
+end
+
+function EditMode:RecordMove()
+    if editModeActive then previous = capture() end
 end
 
 local function restore(snapshot)
@@ -163,6 +176,15 @@ local function restore(snapshot)
     local scope = snapshot.profile.specScopes and snapshot.profile.specScopes[snapshot.spec]
     if scope then scope.anchors = snapshot.scoped and CopyTable(snapshot.scoped) end
     ns.Anchors:ApplyProfile()
+    for key, pos in pairs(snapshot.positions) do
+        local mod = ns[key]
+        local frame = mod.frame or mod.banner
+        local opts = frame and frame._tenuiDragOptions and frame._tenuiDragOptions()
+        if opts then
+            opts.point, opts.x, opts.y = pos[1], pos[2], pos[3]
+            mod:ApplyOptions()
+        end
+    end
     if ns.Options:GetCurrentPage() == "layout" then ns.Options:RebuildPage("layout") end
 end
 
@@ -177,7 +199,7 @@ local function updateToolbar()
     if not toolbar then
         toolbar = CreateFrame("Frame", nil, UIParent)
         toolbar:SetPoint("TOP", 0, -42)
-        toolbar:SetSize(455, 28)
+        toolbar:SetSize(484, 28)
         toolbar:SetFrameStrata("FULLSCREEN_DIALOG")
         ns.UI.SkinPanel(toolbar)
         local function button(label, width, x, callback)
@@ -186,17 +208,17 @@ local function updateToolbar()
             return b
         end
         local function snap() return ns.Options.GetSnapSettings() end
-        toolbar.grid = button("Grid", 72, 4, function() snap().showGrid = not snap().showGrid ns.Anchors:RefreshGridOverlay() updateToolbar() end)
-        toolbar.snap = button("Snap", 72, 80, function() snap().enabled = not snap().enabled updateToolbar() end)
-        toolbar.step = button("32 px", 62, 156, function()
+        toolbar.grid = button("Grid", 84, 6, function() snap().showGrid = not snap().showGrid ns.Anchors:RefreshGridOverlay() updateToolbar() end)
+        toolbar.snap = button("Snap", 84, 94, function() snap().enabled = not snap().enabled updateToolbar() end)
+        toolbar.step = button("32 px", 62, 182, function()
             local step = snap().gridSize or 32
             snap().gridSize = step < 32 and 32 or step < 64 and 64 or step < 128 and 128 or 16
             ns.Anchors:RefreshGridOverlay()
             updateToolbar()
         end)
-        button("Undo", 54, 222, function() restore(previous) previous = nil end)
-        button("Cancel", 66, 280, function() restore(session) ns:LockAnchors() end)
-        button("Save & Lock", 100, 350, function() ns:LockAnchors() end)
+        button("Undo", 54, 248, function() restore(previous) previous = nil end)
+        button("Cancel", 66, 306, function() restore(session) ns:LockAnchors() end)
+        button("Save & Lock", 100, 377, function() ns:LockAnchors() end)
     end
     local settings = ns.Options.GetSnapSettings()
     toolbar.grid.label:SetText(settings.showGrid and "Grid: on" or "Grid: off")
@@ -226,8 +248,9 @@ local function overlay_OnDragStart(self)
     local fcx, fcy = anchor:GetCenter()
     local centerX, centerY
     if fcx and fcy and pcx and pcy then
-        centerX = fcx - pcx
-        centerY = fcy - pcy
+        local scale = anchor:GetEffectiveScale() / anchorParent():GetEffectiveScale()
+        centerX = fcx * scale - pcx
+        centerY = fcy * scale - pcy
     else
         local p, _, rp, x, y = anchor:GetPoint(1)
         if p == "CENTER" and (rp == "CENTER" or rp == nil) then
@@ -283,8 +306,7 @@ local function overlay_OnDragStop(self)
     end
     ns.Anchors:SavePosition(anchor)
     do
-        local savedAnchors = ns and ns.savedVarsReady and ns:GetProfile() and ns:GetProfile().anchors
-        local savedEntry   = savedAnchors and savedAnchors[anchor.anchorName]
+        local savedEntry = ns.Anchors:ResolveEntry(anchor.anchorName)
         if savedEntry then
             ns:Fire("ANCHOR_MOVED", anchor.anchorName, savedEntry.x or 0, savedEntry.y or 0)
         elseif liveX then
@@ -312,8 +334,7 @@ local function nudgeAnchor(anchorName, dx, dy)
     if ns.Auras and type(ns.Auras.RequestRefresh) == "function" then
         pcall(ns.Auras.RequestRefresh, ns.Auras)
     end
-    local savedAnchors = ns and ns.savedVarsReady and ns:GetProfile() and ns:GetProfile().anchors
-    local savedEntry = savedAnchors and savedAnchors[anchorName]
+    local savedEntry = ns.Anchors:ResolveEntry(anchorName)
     local nx, ny
     if savedEntry then
         nx, ny = savedEntry.x or (cx + dx), savedEntry.y or (cy + dy)
@@ -714,6 +735,24 @@ local function applyState()
     end
     for name, anchor in ns.Anchors:Iterate() do
         applyAnchorState(name, anchor)
+    end
+    for _, key in ipairs(movableReminders) do
+        local mod = ns[key]
+        if editModeActive and previousLocks[key] == nil and mod and (mod._handlers or mod._enterCB) and mod.profileRef then
+            local frame = mod.frame or mod.banner
+            local opts = frame and frame._tenuiDragOptions and frame._tenuiDragOptions()
+            if not opts then
+                local name = key:sub(1, 1):lower() .. key:sub(2)
+                opts = mod.profileRef[name]
+            end
+            if opts and opts.enabled ~= false then
+                previousLocks[key] = frame and frame._locked == false or false
+                mod:SetUnlocked(true)
+            end
+        elseif not editModeActive and previousLocks[key] ~= nil then
+            mod:SetUnlocked(previousLocks[key] and not InCombatLockdown())
+            previousLocks[key] = nil
+        end
     end
     updateToolbar()
     ns:Fire("EDIT_MODE_CHANGED", editModeActive)

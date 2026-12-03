@@ -150,6 +150,13 @@ function ns.InstallNativeAuraDisplay(Auras, runtime)
             }
         end
 
+        if style.trackedIcon then
+            local stacks = self:GetAuraGlowSettings(spellID, baseID, "maxStacks")
+            if self:GetAuraGlowMode(stacks, "maxStacks") == "on" then
+                override.stackGlow = stacks
+            end
+        end
+
         local gain = self:GetAuraGlowSettings(key, spellID, "gain", baseID)
         if self:GetAuraGlowMode(gain, "gain") == "on" then
             override.gainColor = type(gain.color) == "table" and gain.color or { 0.4, 0.8, 1, 0.8 }
@@ -307,7 +314,7 @@ function ns.InstallNativeAuraDisplay(Auras, runtime)
         local width, height, spacing
         local point, vertical
         local glowEnabled = not ns.Glow or not ns.Glow.IsGloballyEnabled or ns.Glow:IsGloballyEnabled()
-        local style = { pandemic = glowEnabled and Auras:IsPandemicEnabled(), glowsEnabled = glowEnabled,
+        local style = { trackedIcon = not isBar, pandemic = glowEnabled and Auras:IsPandemicEnabled(), glowsEnabled = glowEnabled,
             tooltipMode = Auras.profileRef and Auras.profileRef.tooltipMode,
             timerDecimals = math.max(0, math.min(15, tonumber(Auras.profileRef and Auras.profileRef.timerDecimals) or 0)) }
         local colorTimers, threshold, nr, ng, nb, na, lr, lg, lb, la = Auras:GetLowTimeTextConfig()

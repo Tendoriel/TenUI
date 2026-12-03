@@ -96,8 +96,8 @@ local function buildAbilityPage(sc)
 
     local previewRow = CreateFrame("Frame", nil, header)
     previewRow:SetHeight(60)
-    previewRow:SetPoint("TOPLEFT", header, "TOPLEFT", 8, -27)
-    previewRow:SetPoint("TOPRIGHT", header, "TOPRIGHT", -8, -27)
+    previewRow:SetPoint("TOPLEFT", header, "TOPLEFT", 12, -27)
+    previewRow:SetPoint("TOPRIGHT", header, "TOPRIGHT", -12, -27)
     C.SkinPanel(previewRow)
 
     local previewHolder = CreateFrame("Frame", nil, previewRow)

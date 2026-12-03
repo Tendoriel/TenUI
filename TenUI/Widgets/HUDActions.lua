@@ -74,7 +74,7 @@ function ns.SyncHUDAction(owner, kind, value, slot)
         gate:SetAttribute("_onstate-combat", 'if newstate == "1" then self:Hide() end')
         RegisterStateDriver(gate, "combat", "[combat] 1; 0")
         ns:RegisterEvent("UI_SCALE_CHANGED", ns.RefreshHUDActions)
-        for _, event in ipairs({ "ANCHOR_MOVED", "ANCHOR_RESIZED", "GLOBAL_SCALE_CHANGED", "LOCK_STATE_CHANGED" }) do
+        for _, event in ipairs({ "ANCHOR_MOVED", "ANCHOR_RESIZED", "GLOBAL_SCALE_CHANGED", "LOCK_STATE_CHANGED", "EDIT_MODE_CHANGED", "PROFILE_CHANGED" }) do
             ns:RegisterMessage(event, ns.RefreshHUDActions)
         end
     end

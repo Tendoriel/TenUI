@@ -29,7 +29,7 @@ function ns.ResolveActionSlot(slot)
             local name = C_ActionBar.GetActionText(slot)
             if not issecretvalue(name) and name then
                 local macro = GetMacroIndexByName(name)
-                if macro and macro > 0 then
+                if actionID(macro) then
                     local _, link = GetMacroItem(macro)
                     if not issecretvalue(link) and type(link) == "string" then item = tonumber(link:match("item:(%d+)")) end
                     spell = spell or actionID(GetMacroSpell(macro))
@@ -37,7 +37,11 @@ function ns.ResolveActionSlot(slot)
                         local body = GetMacroBody(macro)
                         if not issecretvalue(body) and type(body) == "string" then
                             for line in body:gmatch("[^\r\n]+") do
-                                local equip = tonumber(line:match("^%s*/use%s+(%d+)%s*$"))
+                                local cmd, args = line:lower():match("^%s*/(%a+)%s+(.+)$")
+                                local equip
+                                if cmd == "use" or cmd == "cast" then
+                                    equip = tonumber((args:gsub("%b[]", "")):match("^%s*(%d+)%s*$"))
+                                end
                                 if equip == 13 or equip == 14 then item = actionID(GetInventoryItemID("player", equip)) break end
                             end
                         end
@@ -51,6 +55,16 @@ end
 
 local function scan()
     local result = { spell = {}, item = {} }
+    local mainKeys = {}
+    local function remember(slot, label)
+        local spell, item = ns.ResolveActionSlot(slot)
+        if spell then
+            result.spell[spell] = result.spell[spell] or label
+            local base = actionID(C_Spell.GetBaseSpell(spell))
+            if base then result.spell[base] = result.spell[base] or label end
+        end
+        if item then result.item[item] = result.item[item] or label end
+    end
     for bar, prefix in ipairs(prefixes) do
         for index = 1, 12 do
             local button = _G[prefix .. index]
@@ -61,16 +75,14 @@ local function scan()
                     local label = key:gsub("SHIFT%-","S-"):gsub("CTRL%-","C-"):gsub("ALT%-","A-")
                         :gsub("MOUSEWHEELUP","MWU"):gsub("MOUSEWHEELDOWN","MWD"):gsub("MIDDLEBUTTON","M3")
                         :gsub("BUTTON(%d+)","M%1"):gsub("NUMPAD","N"):gsub("SPACEBAR","Spc")
-                    local spell, item = ns.ResolveActionSlot(button.action)
-                    if spell then
-                        result.spell[spell] = result.spell[spell] or label
-                        local base = actionID(C_Spell.GetBaseSpell(spell))
-                        if base then result.spell[base] = result.spell[base] or label end
-                    end
-                    if item then result.item[item] = result.item[item] or label end
+                    remember(button.action, label)
+                    if bar == 1 then mainKeys[index] = label end
                 end
             end
         end
+    end
+    for _, page in ipairs({1, 7, 8, 9, 10, 11}) do
+        for index, label in pairs(mainKeys) do remember((page - 1) * 12 + index, label) end
     end
     return result
 end
@@ -81,7 +93,7 @@ function ns:UpdateCooldownKeybind(icon, visuals, entry)
         if text then text:Hide() end
         return
     end
-    if dirty and not InCombatLockdown() then
+    if dirty then
         bindings = scan()
         dirty = false
     end
@@ -109,7 +121,7 @@ function ns:UpdateCooldownKeybind(icon, visuals, entry)
         icon.bindSize, icon.bindX, icon.bindY = size, x, y
         ns.Pixel.SetFont(text, ns.UI.ResolveFontPath(font), visuals.keybindSize or 10, "GLOBAL")
         text:ClearAllPoints()
-        text:SetPoint(corner, icon.frame, corner, (visuals.keybindX or 0) + (corner:find("LEFT") and 1 or -1), (visuals.keybindY or 0) + (corner:find("TOP") and -1 or 1))
+        text:SetPoint(corner, icon.frame, corner, (visuals.keybindX or 0) + (corner:find("LEFT") and 1 or corner:find("RIGHT") and -1 or 0), (visuals.keybindY or 0) + (corner:find("TOP") and -1 or corner:find("BOTTOM") and 1 or 0))
         icon.bindFont, icon.bindCorner = font, corner
     end
     if icon.bindValue ~= key then text:SetText(key) icon.bindValue = key end

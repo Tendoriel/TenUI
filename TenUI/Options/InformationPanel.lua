@@ -14,7 +14,7 @@ local function buildInformationPage(sc)
     children[#children + 1] = C.CreateSection(sc, "Information")
 
     local verLabel = C.Text(sc, C.Fonts.title, Theme.color.accent,
-        "TenUI  v" .. tostring(ns.version or "?") .. "  (WoW 12.1.5)")
+        "TenUI  v" .. tostring(ns.version or "?") .. "  (WoW " .. GetBuildInfo() .. ")")
     children[#children + 1] = verLabel
 
     children[#children + 1] = C.CreateSubSection(sc, "Loaded Modules")
@@ -24,15 +24,13 @@ local function buildInformationPage(sc)
         local lines = {}
         for name, mod in pairs(ns.modules) do
             local state = (mod.enabled) and "enabled" or "disabled"
-            lines[#lines + 1] = "  " .. tostring(name) .. " (" .. state .. ")"
+            lines[#lines + 1] = tostring(name) .. " (" .. state .. ")"
         end
         table.sort(lines)
         return table.concat(lines, "\n")
     end
 
-    local modLabel = C.Text(sc, C.Fonts.value, Theme.color.text, getModuleList())
-    modLabel:SetJustifyH("LEFT")
-    modLabel:SetWordWrap(true)
+    local modLabel = C.CreateHelpText(sc, getModuleList())
     children[#children + 1] = modLabel
 
     children[#children + 1] = C.CreateSubSection(sc, "Slash Commands")
@@ -50,9 +48,7 @@ local function buildInformationPage(sc)
         "/tenui version         - print version",
     }, "\n")
 
-    local cmdLabel = C.Text(sc, C.Fonts.value, Theme.color.textDim, cmdText)
-    cmdLabel:SetJustifyH("LEFT")
-    cmdLabel:SetWordWrap(true)
+    local cmdLabel = C.CreateHelpText(sc, cmdText)
     children[#children + 1] = cmdLabel
 
     children[#children + 1] = C.CreateSubSection(sc, "Last Scanner Summary")
@@ -68,14 +64,13 @@ local function buildInformationPage(sc)
         return "Scanner module not loaded."
     end
 
-    local scanLabel = C.Text(sc, C.Fonts.value, Theme.color.textDim, getScannerSummary())
-    scanLabel:SetJustifyH("LEFT")
-    scanLabel:SetWordWrap(true)
+    local scanLabel = C.CreateHelpText(sc, getScannerSummary())
     children[#children + 1] = scanLabel
 
     children[#children + 1] = C.CreateButton(sc, "Refresh", function()
-        modLabel:SetText(getModuleList())
-        scanLabel:SetText(getScannerSummary())
+        modLabel.text:SetText(getModuleList())
+        scanLabel.text:SetText(getScannerSummary())
+        sc:SetHeight(C.LayoutVertical(sc, children, 4, -8))
     end)
 
     local totalH = C.LayoutVertical(sc, children, 4, -8)

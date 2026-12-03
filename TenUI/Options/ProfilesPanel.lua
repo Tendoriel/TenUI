@@ -139,7 +139,7 @@ local function buildProfilesPage(sc)
     local profileDropdown
     local refreshSelection
 
-    children[#children + 1] = C.CreateSection(sc, "Profiles")
+
 
     children[#children + 1] = C.CreateSubSection(sc, "Active Profile")
     children[#children + 1] = C.CreateHelpText(sc,
@@ -195,7 +195,7 @@ local function buildProfilesPage(sc)
     newNameBox:SetPoint("LEFT", newProfileRow, "LEFT", 0, 0)
 
     local function doCreateProfile()
-        if InCombatLockdown() then return end
+        if InCombatLockdown() then UIErrorsFrame:AddMessage("TenUI: profile changes are locked in combat.", 1, 0.5, 0.4) return end
         local name = (newNameEB:GetText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
         if name == "" then return end
         if ns.db then
@@ -218,7 +218,7 @@ local function buildProfilesPage(sc)
     newNameBox:SetPoint("RIGHT", createBtn, "LEFT", -8, 0)
 
     local function doDeleteProfile()
-        if InCombatLockdown() then return end
+        if InCombatLockdown() then UIErrorsFrame:AddMessage("TenUI: profile changes are locked in combat.", 1, 0.5, 0.4) return end
         if StaticPopupDialogs and not StaticPopupDialogs["TENUI_DELETE_PROFILE"] then
             StaticPopupDialogs["TENUI_DELETE_PROFILE"] = {
                 text = "Delete profile '%s'? This cannot be undone.",
@@ -252,7 +252,7 @@ local function buildProfilesPage(sc)
     deleteBtn:SetPoint("LEFT", activeActionsRow, "LEFT", 0, 0)
 
     local function doResetProfile()
-        if InCombatLockdown() then return end
+        if InCombatLockdown() then UIErrorsFrame:AddMessage("TenUI: profile changes are locked in combat.", 1, 0.5, 0.4) return end
         if StaticPopupDialogs and not StaticPopupDialogs["TENUI_RESET_PROFILE2"] then
             StaticPopupDialogs["TENUI_RESET_PROFILE2"] = {
                 text = "Reset current profile to defaults?",
@@ -285,7 +285,7 @@ local function buildProfilesPage(sc)
     fullCopyRow:SetHeight(24)
     children[#children + 1] = fullCopyRow
 
-    local fullCopyBox, fullCopyEB = makeNameBox(C, fullCopyRow, "New profile name...")
+    local fullCopyBox, fullCopyEB = makeNameBox(C, fullCopyRow, "Name for the copy or rename...")
     fullCopyBox:SetPoint("LEFT", fullCopyRow, "LEFT", 0, 0)
 
     local fullCopyStatus = C.Text(sc, C.Fonts.value, Theme.color.textDim, "")
@@ -484,6 +484,7 @@ local function buildProfilesPage(sc)
                 ns.db.contentProfiles = ns.db.contentProfiles or {}
                 ns.db.contentProfiles[kind] = k ~= clearValueKey and k or nil
                 ns._manualContent = nil
+                if ns.charDb then ns.charDb.manualContent = nil end
                 ns:Fire("CONTENT_PROFILE_CHANGED")
             end)
     end
@@ -496,7 +497,7 @@ local function buildProfilesPage(sc)
         local selected = overrides[1].key
         children[#children + 1] = C.CreateDropdownLikeList(sc, "Saved specialization", overrides, function() return selected end, function(k) selected = k end)
         local function changeScope(reset)
-            if InCombatLockdown() then return end
+            if InCombatLockdown() then UIErrorsFrame:AddMessage("TenUI: profile changes are locked in combat.", 1, 0.5, 0.4) return end
             local scopes = ns:GetProfile().specScopes
             local current = ns:GetSpecScopeKey()
             if not scopes[selected] or (not reset and (selected == current or current:match("_NIL$"))) then return end

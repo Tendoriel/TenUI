@@ -273,6 +273,7 @@ end
 function Icon:SetStackText(n)
     local fs = self.frame.stack
     if not fs then return end
+    if issecretvalue(n) then self:SetStackTextRaw(n) return end
     if n == nil or n == 0 or n == 1 then
         fs:SetText("")
     else

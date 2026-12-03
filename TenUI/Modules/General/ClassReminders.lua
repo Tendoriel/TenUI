@@ -420,8 +420,8 @@ local function rememberedPersonalState(key, active, icon, preview)
 end
 
 local readyCheckUntil = 0
-local flaskAuras = {432021,431971,431972,431973,431974,1235057,1235108,1235110,1235111}
-local runeAuras = {1234969,1242347,453250,393438,1264426,347901}
+local flaskAuras = {1239355,1235113,1235114,1235115,1235116,432473,432021,431971,431972,431973,431974,1235057,1235108,1235110,1235111}
+local runeAuras = {1295329,1234969,1242347,453250,393438,1264426,347901}
 local flasks = {245926,245927,245931,245930,245933,245932,245929,245928,241320,241321,241324,241325,241322,241323,241326,241327}
 local runes = {259085,224572}
 local oils = {243734,243733,222510,222509,222508}
@@ -465,8 +465,10 @@ local function evaluate(o, preview)
         pushAura("food", 136000, "Well Fed", foodBuff())
         pushAura("rune", 463284, "Augment Rune", anyPlayerAuraPresent(runeAuras), nil, ownedItem(runes))
         if GetInventoryItemID("player", 16) then
-            local enchanted = GetWeaponEnchantInfo()
-            if not issecretvalue(enchanted) then
+            local read = C_PaperDollInfo and C_PaperDollInfo.GetTemporaryEnchantmentInfo
+            local ok, enchant = pcall(read, INVSLOT_MAINHAND or 16)
+            if ok and not issecretvalue(enchant) then
+                local enchanted = enchant ~= nil
                 push("oil", 609892, "Weapon enchant", enchanted, nil, ownedItem(oils))
             end
         end

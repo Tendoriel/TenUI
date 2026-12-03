@@ -70,11 +70,14 @@ function UI.CreateHelpText(parent, text)
     fs:SetJustifyH("LEFT")
     fs:SetJustifyV("TOP")
     fs:SetWordWrap(true)
+    fs:SetSpacing(2)
     fs:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
-    fs:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0)
     fs:SetText(tostring(text or ""))
     f.text = fs
     local function measure()
+        -- Wrap against an explicit width: two-point anchors resolve after layout reads the height.
+        local w = f:GetWidth()
+        if w and w > 0 then fs:SetWidth(w) end
         local h = fs:GetStringHeight()
         if h and h > 0 then f:SetHeight(h + 4) end
     end
@@ -98,6 +101,7 @@ local function buildButton(parent, text, callback, width, intent)
     bg:SetColorTexture(unpack(base))
     local label = UI.Text(btn, UI.Fonts.label, labelColor, text)
     label:SetAllPoints(btn)
+    label:SetWordWrap(false)
     label:SetJustifyH("CENTER")
     btn.label = label
     local tw = label:GetStringWidth() or 0
@@ -110,6 +114,7 @@ local function buildButton(parent, text, callback, width, intent)
             bg:SetColorTexture(.36,.12,.21,1)
             border.SetColor(unpack(Theme.color.danger))
         elseif primary then
+            bg:SetColorTexture(.37, .23, .54, 1)
             border.SetColor(unpack(Theme.color.violet))
             label:SetTextColor(unpack(Theme.color.textBright))
         else
@@ -182,6 +187,8 @@ function UI.CreateCheckBox(parent, labelText, get, set)
     label:SetJustifyH("LEFT")
     f.label = label
     f.layoutKind, f.controlWidth = "toggle", 40
+    label:SetWordWrap(false)
+    label:SetPoint("RIGHT", f, "RIGHT", -f.controlWidth, 0)
 
     local toggle = buildToggle(f)
     toggle:SetPoint("RIGHT", f, "RIGHT", -2, 0)
@@ -248,6 +255,8 @@ function UI.CreateSlider(parent, labelText, minVal, maxVal, step, get, set, defa
     label:SetJustifyH("LEFT")
     f.label = label
     f.layoutKind, f.controlWidth = "slider", 235
+    label:SetWordWrap(false)
+    label:SetPoint("RIGHT", f, "RIGHT", -f.controlWidth, 0)
 
     local ebFrame = CreateFrame("Frame", nil, f)
     ebFrame:SetSize(EB_W, 18)
@@ -415,6 +424,9 @@ function UI.CreateEditBox(parent, labelText, get, set)
 
     local ebFrame = CreateFrame("Frame", nil, f)
     ebFrame:SetSize(160, 20)
+    f.layoutKind, f.controlWidth = "edit", ebFrame:GetWidth() + 12
+    label:SetWordWrap(false)
+    label:SetPoint("RIGHT", ebFrame, "LEFT", -8, 0)
     ebFrame:SetPoint("RIGHT", f, "RIGHT", -2, 0)
     local ebBg = UI.Rect(ebFrame, "BACKGROUND", C_INPUT)
     ebBg:SetAllPoints(ebFrame)
@@ -489,7 +501,20 @@ local function getPopup()
     p._listContainer = container
     p._listChild = sc
 
-    tinsert(UISpecialFrames, "TenUIDropListPopup")
+    p:EnableKeyboard(true)
+    p:SetScript("OnKeyDown", function(self, key)
+        if InCombatLockdown() then return end
+        self:SetPropagateKeyboardInput(key ~= "ESCAPE")
+        if key == "ESCAPE" then self:Hide() end
+    end)
+    p:SetScript("OnShow", function(self)
+        -- SetPropagateKeyboardInput is combat-restricted, so in combat the list takes no keys and closes by click.
+        local free = not InCombatLockdown()
+        self:EnableKeyboard(free)
+        if free then self:SetPropagateKeyboardInput(true) end
+    end)
+    p:RegisterEvent("PLAYER_REGEN_DISABLED")
+    p:SetScript("OnEvent", function(self) self:Hide() end)
     p:SetScript("OnHide", function()
         catcher:Hide()
         _popupOwner = nil
@@ -518,6 +543,7 @@ local function popupRow(parent, idx)
     local fs = UI.Text(row, UI.Fonts.value, Theme.color.text)
     fs:SetPoint("LEFT", row, "LEFT", 8, 0)
     fs:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+    fs:SetWordWrap(false)
     fs:SetJustifyH("LEFT")
     row._label = fs
     row:SetScript("OnEnter", function(self)
@@ -545,17 +571,17 @@ local function openPopupFor(owner, anchorBtn, values, currentKey, onPick, positi
     _popupOwner = owner
 
     local ROWH = 20
-    local W = positionGrid and 282 or math_max(anchorBtn:GetWidth() or 180, 120)
+    local W = positionGrid and 296 or math_max(anchorBtn:GetWidth() or 180, 120)
     local count = values and #values or 0
     local visible = math_min(count, 8)
     local H = math_max(visible * ROWH + 2, ROWH + 2)
 
-    if positionGrid then H = 4 * ROWH + 2 end
+    if positionGrid then H = math.ceil(count / 3) * ROWH + 2 end
 
     for i = 1, #_popupRows do _popupRows[i]:Hide() end
 
     local sc = p._listChild
-    sc:SetHeight(positionGrid and 4 * ROWH or count * ROWH)
+    sc:SetHeight(positionGrid and H - 2 or count * ROWH)
     local rowW = (count > visible) and (W - 14) or (W - 2)
     for idx = 1, count do
         local entry = values[idx]
@@ -563,7 +589,7 @@ local function openPopupFor(owner, anchorBtn, values, currentKey, onPick, positi
         row:ClearAllPoints()
         if positionGrid then
             local cols = idx <= 9 and 3 or 2
-            local w = (W - 4) / cols
+            local w = (W - 16) / cols
             local x = idx <= 9 and (idx - 1) % 3 or idx - 10
             local y = idx <= 9 and math.floor((idx - 1) / 3) or 3
             row:SetWidth(w)
@@ -620,6 +646,8 @@ function UI.CreateDropdownLikeList(parent, labelText, values, get, set, opts)
     label:SetJustifyH("LEFT")
     f.label = label
     f.layoutKind, f.controlWidth = "dropdown", 192
+    label:SetWordWrap(false)
+    label:SetPoint("RIGHT", f, "RIGHT", -f.controlWidth, 0)
 
     if opts and opts.segmented and type(values) == "table" and #values >= 2 and #values <= 4 then
         local buttons = {}
@@ -654,6 +682,7 @@ function UI.CreateDropdownLikeList(parent, labelText, values, get, set, opts)
     local btnLabel = UI.Text(btn, UI.Fonts.value, Theme.color.textBright)
     btnLabel:SetPoint("LEFT", btn, "LEFT", 6, 0)
     btnLabel:SetPoint("RIGHT", btn, "RIGHT", -16, 0)
+    btnLabel:SetWordWrap(false)
     btnLabel:SetJustifyH("LEFT")
 
     local chevron = UI.Text(btn, UI.Fonts.small, Theme.color.textDim, "v")
@@ -690,10 +719,16 @@ function UI.CreateDropdownLikeList(parent, labelText, values, get, set, opts)
     btn:SetScript("OnEnter", function()
         border.SetColor(unpack(Theme.color.line))
         chevron:SetTextColor(unpack(Theme.color.accent))
+        if btnLabel:IsTruncated() then
+            GameTooltip:SetOwner(btn, "ANCHOR_TOP")
+            GameTooltip:SetText(btnLabel:GetText())
+            GameTooltip:Show()
+        end
     end)
     btn:SetScript("OnLeave", function()
         border.SetColor(unpack(C_LINE))
         chevron:SetTextColor(unpack(Theme.color.textDim))
+        if GameTooltip:IsOwned(btn) then GameTooltip:Hide() end
     end)
 
     f.Refresh = refresh
@@ -702,6 +737,31 @@ function UI.CreateDropdownLikeList(parent, labelText, values, get, set, opts)
 end
 
 UI.CreateDropdown = UI.CreateDropdownLikeList
+
+-- Opens the color picker on read()'s color; set(r, g, b, a) runs live and with the old color on cancel.
+local function pickColor(read, set, refresh)
+    if InCombatLockdown and InCombatLockdown() then return end
+    if not (ColorPickerFrame and ColorPickerFrame.SetupColorPickerAndShow) then return end
+    local r, g, b, a = read()
+    local ready = false
+    local function apply()
+        if not ready then return end
+        local nr, ng, nb = ColorPickerFrame:GetColorRGB()
+        pcall(set, nr, ng, nb, ColorPickerFrame:GetColorAlpha())
+        refresh()
+    end
+    ColorPickerFrame:SetupColorPickerAndShow({
+        r = r, g = g, b = b, opacity = a,
+        hasOpacity = true,
+        swatchFunc = apply,
+        opacityFunc = apply,
+        cancelFunc = function()
+            pcall(set, r, g, b, a)
+            refresh()
+        end,
+    })
+    ready = true
+end
 
 function UI.CreateColorSwatch(parent, labelText, getRGBA, setRGBA, default)
     local f = CreateFrame("Frame", nil, parent)
@@ -712,6 +772,8 @@ function UI.CreateColorSwatch(parent, labelText, getRGBA, setRGBA, default)
     label:SetJustifyH("LEFT")
     f.label = label
     f.layoutKind, f.controlWidth = "color", 50
+    label:SetWordWrap(false)
+    label:SetPoint("RIGHT", f, "RIGHT", -f.controlWidth, 0)
 
     local swatch = CreateFrame("Button", nil, f)
     swatch:SetSize(34, 16)
@@ -737,36 +799,69 @@ function UI.CreateColorSwatch(parent, labelText, getRGBA, setRGBA, default)
     end
     refresh()
 
-    swatch:SetScript("OnClick", function()
-        if InCombatLockdown and InCombatLockdown() then return end
-        local r, g, b, a = readColor()
-        if ColorPickerFrame and ColorPickerFrame.SetupColorPickerAndShow then
-            local ready = false
-            local function apply()
-                if not ready then return end
-                local nr, ng, nb = ColorPickerFrame:GetColorRGB()
-                if type(setRGBA) == "function" then
-                    pcall(setRGBA, nr, ng, nb, ColorPickerFrame:GetColorAlpha())
-                end
-                refresh()
-            end
-            ColorPickerFrame:SetupColorPickerAndShow({
-                r = r, g = g, b = b, opacity = a,
-                hasOpacity = true,
-                swatchFunc = apply,
-                opacityFunc = apply,
-                cancelFunc = function()
-                    if type(setRGBA) == "function" then pcall(setRGBA, r, g, b, a) end
-                    refresh()
-                end,
-            })
-            ready = true
-        end
-    end)
+    swatch:SetScript("OnClick", function() pickColor(readColor, setRGBA, refresh) end)
 
     f.Refresh = refresh
     addReset(f, default, setRGBA)
     f.swatch = swatch
+    return f
+end
+
+-- A label and one small swatch per point. count() may change between refreshes.
+-- get(i) returns r, g, b, a; set(i, r, g, b, a) stores, set(i, nil) clears (right-click).
+function UI.CreateColorSwatchRow(parent, labelText, maxCount, count, get, set)
+    local f = CreateFrame("Frame", nil, parent)
+    f:SetSize(ROW_W, ROW_H)
+    local label = UI.Text(f, UI.Fonts.label, Theme.color.text, labelText)
+    label:SetPoint("LEFT", f, "LEFT", 0, 0)
+    label:SetJustifyH("LEFT")
+    label:SetWordWrap(false)
+    f.label = label
+    f.layoutKind = "swatchRow"
+    local swatches = {}
+    -- Swatch k sits k-1 steps left of the right edge, so the row ends at the column edge like other controls.
+    for k = 1, maxCount do
+        local swatch = CreateFrame("Button", nil, f)
+        swatch:SetSize(18, 16)
+        swatch:SetPoint("RIGHT", f, "RIGHT", -2 - (k - 1) * 22, 0)
+        swatch:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        local tex = swatch:CreateTexture(nil, "ARTWORK")
+        tex:SetPoint("TOPLEFT", swatch, "TOPLEFT", 1, -1)
+        tex:SetPoint("BOTTOMRIGHT", swatch, "BOTTOMRIGHT", -1, 1)
+        local border = UI.Border(swatch, C_LINE)
+        local function read() return get(swatch.index) end
+        swatch.Refresh = function() tex:SetColorTexture(read()) end
+        swatch:SetScript("OnEnter", function()
+            border.SetColor(unpack(Theme.color.line))
+            GameTooltip:SetOwner(swatch, "ANCHOR_TOP")
+            GameTooltip:SetText(labelText .. " " .. swatch.index)
+            GameTooltip:AddLine("Right-click to restore the default.", 1, 1, 1)
+            GameTooltip:Show()
+        end)
+        swatch:SetScript("OnLeave", function()
+            border.SetColor(unpack(C_LINE))
+            if GameTooltip:IsOwned(swatch) then GameTooltip:Hide() end
+        end)
+        swatch:SetScript("OnClick", function(_, button)
+            if button == "RightButton" then
+                set(swatch.index, nil)
+                swatch.Refresh()
+            else
+                pickColor(read, function(...) set(swatch.index, ...) end, swatch.Refresh)
+            end
+        end)
+        swatches[k] = swatch
+    end
+    f.Refresh = function()
+        local n = math_min(maxCount, count() or 0)
+        for k, swatch in ipairs(swatches) do
+            swatch.index = n - k + 1
+            swatch:SetShown(k <= n)
+            if k <= n then swatch.Refresh() end
+        end
+        label:SetPoint("RIGHT", f, "RIGHT", -(n * 22 + 6), 0)
+    end
+    f.Refresh()
     return f
 end
 
@@ -777,8 +872,10 @@ local ANCHOR_POINTS = {
     {key="BELOW_ICON", label="Below icon"}, {key="ABOVE_ICON", label="Above icon"},
 }
 
-function UI.CreateTextAnchorDropdown(parent, labelText, get, set)
-    return UI.CreateDropdownLikeList(parent, labelText, ANCHOR_POINTS, get, set, {positionGrid = true})
+local BAR_ANCHOR_POINTS = {unpack(ANCHOR_POINTS, 1, 9)}
+function UI.CreateTextAnchorDropdown(parent, labelText, get, set, includeIconPoints)
+    local points = includeIconPoints == false and BAR_ANCHOR_POINTS or ANCHOR_POINTS
+    return UI.CreateDropdownLikeList(parent, labelText, points, get, set, {positionGrid = true})
 end
 
 local FONT_KEY_TO_PATH = {
@@ -1059,7 +1156,9 @@ function UI.CreateIconButton(parent, data, callbacks)
     return f
 end
 
-function UI.CreateIconGrid(parent, items, callbacks)
+-- yOffset starts the grid below other content; returns the buttons and the row count.
+function UI.CreateIconGrid(parent, items, callbacks, yOffset)
+    yOffset = yOffset or 0
     local ICON_SIZE  = 32
     local ICON_GAP   = 4
     local pw = parent:GetWidth()
@@ -1075,10 +1174,10 @@ function UI.CreateIconGrid(parent, items, callbacks)
         btn:ClearAllPoints()
         btn:SetPoint("TOPLEFT", parent, "TOPLEFT",
             col * (ICON_SIZE + ICON_GAP),
-            -row * (ICON_SIZE + ICON_GAP))
+            yOffset - row * (ICON_SIZE + ICON_GAP))
         frames[#frames + 1] = btn
     end
-    return frames
+    return frames, math.ceil(#frames / cols)
 end
 
 function UI.CreateTwoColumnRow(parent)
@@ -1182,7 +1281,8 @@ function UI.LayoutVertical(parent, children, spacing, startY)
                 c:SetPoint("TOPLEFT", parent, "TOPLEFT", 12+(n-1)*(width+gap), y)
                 c:SetWidth(width)
                 if c.AutoHeight then c.AutoHeight() end
-                h = math_max(h, c:GetHeight() or ROW_H)
+                local height = c:GetHeight() or 0
+                h = math_max(h, height > 0 and height or ROW_H)
             end
             y = y - h - spacing
             i = i + count

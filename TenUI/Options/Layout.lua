@@ -247,7 +247,6 @@ local function addTextStyleControls(children, sc, C, label, getStyle, apply)
         end
     )
 
-    for i = firstTypeRow, #children do children[i].layoutGroup = "typography" end
     local size = children[firstTypeRow+1]
     size.slider:SetWidth(58)
     size.controlWidth = size.controlWidth - 72
@@ -259,6 +258,10 @@ local function addTextStyleControls(children, sc, C, label, getStyle, apply)
             apply()
         end
     )
+
+    children[firstTypeRow + 1], children[firstTypeRow + 2] = children[firstTypeRow + 2], children[firstTypeRow + 1]
+    children[firstTypeRow].layoutGroup, children[firstTypeRow + 1].layoutGroup = "font-outline", "font-outline"
+    children[firstTypeRow + 2].layoutGroup, children[firstTypeRow + 3].layoutGroup = "size-anchor", "size-anchor"
 
     children[#children + 1] = C.CreateSlider(sc, "X Offset", -100, 100, 1,
         function()
@@ -327,8 +330,8 @@ local function buildLayoutPage(sc)
     local picker = table.remove(children)
     local header = ns.Options:GetPinnedHeader("layout", 59)
     picker:SetParent(header)
-    picker:SetPoint("TOPLEFT", header, "TOPLEFT", 8, -2)
-    picker:SetPoint("TOPRIGHT", header, "TOPRIGHT", -8, -2)
+    picker:SetPoint("TOPLEFT", header, "TOPLEFT", 12, -2)
+    picker:SetPoint("TOPRIGHT", header, "TOPRIGHT", -12, -2)
 
     if not readSelectedAnchorProfile().attachTo then
         local xsl = C.CreateSlider(sc, "X Offset", -960, 960, 1,
@@ -377,19 +380,19 @@ local function buildLayoutPage(sc)
         ns.Anchors:Reapply(_selectedAnchor)
     end
     children[#children+1] = C.CreateDropdownLikeList(sc, "Attach to", targets,
-        function() return ns.Anchors:GetEditableEntry(_selectedAnchor).attachTo or "screen" end,
+        function() return readSelectedAnchorProfile().attachTo or "screen" end,
         function(v)
             attachment("attachTo", v ~= "screen" and v or nil)
             ns.Options:RebuildPage("layout")
         end)
-    if ns.Anchors:GetEditableEntry(_selectedAnchor).attachTo then
+    if readSelectedAnchorProfile().attachTo then
         children[#children+1] = C.CreateDropdownLikeList(sc, "Attach to edge",
             {{key="BOTTOM",label="Below"}, {key="TOP",label="Above"}, {key="LEFT",label="Left"}, {key="RIGHT",label="Right"}},
-            function() return ns.Anchors:GetEditableEntry(_selectedAnchor).attachSide or "BOTTOM" end, function(v) attachment("attachSide", v) end)
+            function() return readSelectedAnchorProfile().attachSide or "BOTTOM" end, function(v) attachment("attachSide", v) end)
         for _, axis in ipairs({"X", "Y"}) do
             local key = "attach" .. axis
             children[#children+1] = C.CreateSlider(sc, "Attachment offset " .. axis, -500, 500, 1,
-                function() return ns.Anchors:GetEditableEntry(_selectedAnchor)[key] or (key == "attachX" and 0 or -2) end,
+                function() return readSelectedAnchorProfile()[key] or (key == "attachX" and 0 or -2) end,
                 function(v) if not _updatingFromAnchor then attachment(key, v) end end)
             if axis == "X" then _xSlider = children[#children] else _ySlider = children[#children] end
         end
@@ -675,7 +678,7 @@ local function buildLayoutPage(sc)
     else
         children[#children + 1] = C.CreateSlider(sc, "Width", 40, 1000, 1,
             function()
-                local ap = getSelectedAnchorProfile()
+                local ap = readSelectedAnchorProfile()
                 return ap.width or 200
             end,
             function(v)
@@ -692,7 +695,7 @@ local function buildLayoutPage(sc)
         children[#children].settingsGroup = "Position & Size"
         children[#children + 1] = C.CreateSlider(sc, "Height", 8, 200, 1,
             function()
-                local ap = getSelectedAnchorProfile()
+                local ap = readSelectedAnchorProfile()
                 return ap.height or 32
             end,
             function(v)
@@ -712,7 +715,7 @@ local function buildLayoutPage(sc)
     if not isBarAnchor(_selectedAnchor) then
         children[#children + 1] = C.CreateSlider(sc, "Scale", 0.5, 2.0, 0.05,
             function()
-                local ap = getSelectedAnchorProfile()
+                local ap = readSelectedAnchorProfile()
                 return ap.scale or 1.0
             end,
             function(v)
@@ -752,8 +755,7 @@ local function buildLayoutPage(sc)
 
     children[#children + 1] = C.CreateSlider(sc, "Alpha", 0.0, 1.0, 0.05,
         function()
-            local ap = getSelectedAnchorProfile()
-            return ap.alpha or 1.0
+            return readSelectedAnchorProfile().alpha or 1.0
         end,
         function(v)
             local ap = getSelectedAnchorProfile()
@@ -848,6 +850,7 @@ local function buildLayoutPage(sc)
                 return
             end
             ns:ResetAnchor(_selectedAnchor)
+            ns.Options:RebuildPage("layout")
         end)
         btnSel:ClearAllPoints()
         btnSel:SetPoint("TOPLEFT", resetRow, "TOPLEFT", 0, 0)
@@ -859,7 +862,17 @@ local function buildLayoutPage(sc)
                 DEFAULT_CHAT_FRAME:AddMessage("|cff4fc3f7TenUI|r: Cannot reset anchors in combat")
                 return
             end
-            ns:ResetAllAnchors()
+            StaticPopupDialogs.TENUI_RESET_ANCHORS = StaticPopupDialogs.TENUI_RESET_ANCHORS or {
+                text = "Reset all HUD anchors in this profile? You can undo this in Profiles.",
+                button1 = YES, button2 = CANCEL, timeout = 0, whileDead = true, hideOnEscape = true,
+                OnAccept = function(_, profile)
+                    if InCombatLockdown() or profile ~= ns:GetProfile() then return end
+                    ns:BackupProfile()
+                    ns:ResetAllAnchors()
+                    ns.Options:RebuildPage("layout")
+                end,
+            }
+            StaticPopup_Show("TENUI_RESET_ANCHORS", nil, nil, ns:GetProfile())
         end)
         btnAll:ClearAllPoints()
         btnAll:SetPoint("TOPRIGHT", resetRow, "TOPRIGHT", 0, 0)

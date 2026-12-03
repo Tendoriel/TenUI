@@ -244,6 +244,21 @@ local function resolveSecondaryColor(profile)
     return nil
 end
 
+-- Per-spec color of one secondary point (combo point, shard, charge, stack), else fallback.
+local function resolvePointColor(profile, index, fallback)
+    local entry = getActiveSpecColors(profile)
+    local c = entry and type(entry.pointColors) == "table" and entry.pointColors[index]
+    return type(c) == "table" and c or fallback
+end
+
+-- Rune colors: per-spec ready/recharging overrides, else the secondary color and a darker shade of it.
+local function resolveRuneColors(profile, base)
+    local entry = getActiveSpecColors(profile) or {}
+    local charge = entry.runeChargeColor
+        or { (base[1] or 1) * 0.65, (base[2] or 1) * 0.65, (base[3] or 1) * 0.65, base[4] or 1 }
+    return entry.runeReadyColor or base, charge
+end
+
 local PRIMARY_SEED_BY_NAME = {
     Mana          = { color = nil,                          maxFallback = 100000 },
     Rage          = { color = { 1.00, 0.00, 0.00, 1 },      maxFallback = 100 },
@@ -957,16 +972,16 @@ local function thLines_SpellCostFor(spellId, wantEnum)
     if not wantEnum then return nil end
     if not (C_Spell and C_Spell.GetSpellPowerCost) then return nil end
     local ok, costs = pcall(C_Spell.GetSpellPowerCost, spellId)
-    if not (ok and type(costs) == "table") then return nil end
+    if not (ok and not issecretvalue(costs) and type(costs) == "table") then return nil end
     for i = 1, #costs do
         local entry = costs[i]
-        if entry and entry.type == wantEnum then
+        if not issecretvalue(entry) and entry and not issecretvalue(entry.type) and entry.type == wantEnum then
             local c = entry.cost
-            if type(c) == "number" and c > 0 then
+            if not issecretvalue(c) and type(c) == "number" and c > 0 then
                 return c
             end
             local mc = entry.minCost
-            if type(mc) == "number" and mc > 0 then
+            if not issecretvalue(mc) and type(mc) == "number" and mc > 0 then
                 return mc
             end
         end
@@ -1138,7 +1153,7 @@ local function thLines_RecolorTarget(target)
                 end
             elseif C_Spell and C_Spell.IsSpellUsable then
                 local ok, usable, insufficient = pcall(C_Spell.IsSpellUsable, e.spellId)
-                if ok then
+                if ok and not issecretvalue(usable) and not issecretvalue(insufficient) then
                     if usable == true then
                         col = THL_COLOR_USABLE
                     elseif insufficient == true then
@@ -1511,7 +1526,7 @@ function Primary:Enable(parentProfile)
     regUnit("UNIT_MAXPOWER")
     regUnit("UNIT_DISPLAYPOWER")
     ef:RegisterEvent("PLAYER_ENTERING_WORLD")
-    ef:RegisterEvent("PLAYER_SPECIALIZATION_CHANGED")
+    ef:RegisterUnitEvent("PLAYER_SPECIALIZATION_CHANGED", "player")
     pcall(ef.RegisterEvent, ef, "UPDATE_SHAPESHIFT_FORM")
     pcall(ef.RegisterEvent, ef, "SPELL_UPDATE_USABLE")
     pcall(ef.RegisterEvent, ef, "SPELL_UPDATE_COOLDOWN")
@@ -1982,8 +1997,9 @@ local function secondary_PopulateActive(kind, count, color)
     end
     Secondary._kind = kind
     for i = 1, count do
-        local w = secondary_AcquirePip(kind, i, color)
-        w.baseColor = color
+        local c = kind == "shards" and resolvePointColor(Secondary.profileRef, i, color) or color
+        local w = secondary_AcquirePip(kind, i, c)
+        w.baseColor = c
         Secondary.pips[i] = w
     end
     for i = count + 1, #Secondary.pips do
@@ -2491,17 +2507,18 @@ local function secondary_SyncNativeAuraPips()
     local border = style.showBorder
     if type(border) ~= "boolean" then border = (Primary.selfProfile or {}).showBorder ~= false end
     local textEnabled = secondary_CountEnabled()
-    local function setFill(fill, pip)
+    local function setFill(fill, pip, index)
+        local c = resolvePointColor(Secondary.profileRef, index, color)
         local inset = border and ns.Pixel.Size(pip, 1) or 0
         fill:ClearAllPoints()
         fill:SetPoint("TOPLEFT", pip, "TOPLEFT", inset, -inset)
         fill:SetPoint("BOTTOMRIGHT", pip, "BOTTOMRIGHT", -inset, inset)
         fill:SetStatusBarTexture(texture)
-        fill:SetStatusBarColor(color[1] or 1, color[2] or 1, color[3] or 1, color[4] or 1)
+        fill:SetStatusBarColor(c[1] or 1, c[2] or 1, c[3] or 1, c[4] or 1)
     end
     if current and current.spellID == spellID and current.count == count then
         if not restricted then
-            for index, fill in ipairs(current.fills) do setFill(fill, Secondary.pips[index]) end
+            for index, fill in ipairs(current.fills) do setFill(fill, Secondary.pips[index], index) end
             secondary_ApplyCountFont(current.text, current.textHost)
             current.textHost:SetShown(textEnabled)
         end
@@ -2509,6 +2526,7 @@ local function secondary_SyncNativeAuraPips()
         return true
     end
     if current then current.frame:Hide() end
+    if InCombatLockdown() or (restricted and current) then return false end
     if Secondary.nativeAuraRetry and Secondary.nativeAuraRetry > GetTime() then return false end
 
     local frame
@@ -2522,8 +2540,6 @@ local function secondary_SyncNativeAuraPips()
         if Secondary.desc.altAuraSpellId then
             filters.includeSpellIDs[Secondary.desc.altAuraSpellId] = true
         end
-        local formatter = C_StringUtil.CreateNumericRuleFormatter()
-        formatter:SetBreakpoints({ { threshold = 0, format = "%d" } })
         for index, pip in ipairs(Secondary.pips) do
             frame:AddAuraSlot(tostring(index), "HELPFUL", {
                 candidateFilters = filters,
@@ -2533,7 +2549,7 @@ local function secondary_SyncNativeAuraPips()
                     button:SetMouseMotionEnabled(false)
                     local fill = CreateFrame("StatusBar", nil, button)
                     fill:SetFrameLevel(pip:GetFrameLevel() + 1)
-                    setFill(fill, pip)
+                    setFill(fill, pip, index)
                     button:SetApplicationBar(fill, { minApplications = index - 1, maxApplications = index })
                     candidate.fills[index] = fill
                     if index == 1 then
@@ -2544,7 +2560,7 @@ local function secondary_SyncNativeAuraPips()
                         text:SetTextColor(1, 1, 1, 1)
                         secondary_ApplyCountFont(text, host)
                         host:SetShown(textEnabled)
-                        button:SetApplicationCount(text, { formatter = formatter })
+                        button:SetApplicationCount(text)
                         candidate.text, candidate.textHost = text, host
                     end
                 end,
@@ -2558,6 +2574,7 @@ local function secondary_SyncNativeAuraPips()
         dlog("Secondary aura pips: %s", tostring(err))
         return false
     end
+    if current then current.frame:SetEnabled(false) end
     candidate.frame = frame
     Secondary.nativeAura, Secondary.nativeAuraRetry = candidate, nil
     return true
@@ -2820,13 +2837,7 @@ local function secondary_Rebuild()
         thLines_SetSecondaryTarget(nil)
     end
     if kind == "runes" then
-        Secondary._runeReadyColor  = color
-        Secondary._runeChargeColor = {
-            (color[1] or 1) * 0.65,
-            (color[2] or 1) * 0.65,
-            (color[3] or 1) * 0.65,
-            color[4] or 1,
-        }
+        Secondary._runeReadyColor, Secondary._runeChargeColor = resolveRuneColors(Secondary.profileRef, color)
     else
         Secondary._runeReadyColor  = nil
         Secondary._runeChargeColor = nil
@@ -2977,7 +2988,7 @@ function Secondary:Enable(parentProfile)
     regUnit("UNIT_POWER_FREQUENT")
     regUnit("UNIT_MAXPOWER")
     ef:RegisterEvent("PLAYER_ENTERING_WORLD")
-    ef:RegisterEvent("PLAYER_SPECIALIZATION_CHANGED")
+    ef:RegisterUnitEvent("PLAYER_SPECIALIZATION_CHANGED", "player")
     ef:RegisterEvent("PLAYER_REGEN_ENABLED")
     ef:RegisterEvent("ADDON_RESTRICTION_STATE_CHANGED")
     ef:RegisterEvent("SPELL_UPDATE_CHARGES")
@@ -3047,6 +3058,9 @@ local Display = {
     getActiveSpecColors    = getActiveSpecColors,
     resolvePrimaryColor    = resolvePrimaryColor,
     resolveSecondaryColor  = resolveSecondaryColor,
+    resolvePointColor      = resolvePointColor,
+    resolveRuneColors      = resolveRuneColors,
+    getManaColor           = getManaColor,
     resolvePrimaryEnabled    = resolvePrimaryEnabled,
     resolveSecondaryEnabled  = resolveSecondaryEnabled,
     resolveThresholdEnabled  = resolveThresholdEnabled,

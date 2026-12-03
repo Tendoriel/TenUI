@@ -89,6 +89,15 @@ function ns.CreateAuraIdentity(Auras, isSecret, _IsUsableSID)
         return false
     end
 
+    local function firstLinkedSpellID(entry)
+        local linked = type(entry) == "table" and entry.linkedSpellIDs
+        if type(linked) == "table" then
+            local sid = linked[1]
+            if _IsUsableSID(sid) then return sid end
+        end
+        return nil
+    end
+
     local function GetDisplaySpellID(entry)
         if type(entry) ~= "table" then return nil end
         local auraSpellID = GetAuraSpellID(entry)
@@ -97,7 +106,7 @@ function ns.CreateAuraIdentity(Auras, isSecret, _IsUsableSID)
         if entry.overrideTooltipSpellID and not isSecret(entry.overrideTooltipSpellID) then return entry.overrideTooltipSpellID end
         if entry.overrideSpellID and not isSecret(entry.overrideSpellID) then return entry.overrideSpellID end
         if entry.spellID and not isSecret(entry.spellID) then return entry.spellID end
-        return nil
+        return firstLinkedSpellID(entry)
     end
 
     local function GetDisplayTexture(entry)
@@ -124,6 +133,11 @@ function ns.CreateAuraIdentity(Auras, isSecret, _IsUsableSID)
         end
         local t = tex(entry.spellID)
         if t then return t, "base" end
+        local linkedSid = firstLinkedSpellID(entry)
+        if linkedSid then
+            local lt = tex(linkedSid)
+            if lt then return lt, "linkedList" end
+        end
         if Auras._validTexture(entry.icon) then return entry.icon, "fallback" end
         return nil, "fallback"
     end
@@ -156,6 +170,11 @@ function ns.CreateAuraIdentity(Auras, isSecret, _IsUsableSID)
         end
         local n = nm(entry.spellID)
         if n then return n, "base" end
+        local linkedSid = firstLinkedSpellID(entry)
+        if linkedSid then
+            local ln = nm(linkedSid)
+            if ln then return ln, "linkedList" end
+        end
         return entry.label, "label"
     end
 

@@ -324,7 +324,7 @@ function Resources:ApplyOptions()
         end
         invalidateThresholdCurve()
         local th = sp.threshold
-        if th and th.enabled then
+        if th and Display.resolveThresholdEnabled(profile) then
             primary_Refresh()
         else
             local c = resolvePrimaryColor(profile)
@@ -384,18 +384,17 @@ function Resources:ApplyOptions()
         end
         if c then
             if Secondary._kind == "runes" then
-                Secondary._runeReadyColor = c
-                Secondary._runeChargeColor = {
-                    (c[1] or 1) * 0.65,
-                    (c[2] or 1) * 0.65,
-                    (c[3] or 1) * 0.65,
-                    c[4] or 1,
-                }
-            end
-            for i = 1, #Secondary.pips do
-                local pip = Secondary.pips[i]
-                if pip and pip.SetStatusBarColor then
-                    pip:SetStatusBarColor(c[1] or 1, c[2] or 1, c[3] or 1, c[4] or 1)
+                -- Ready and recharging runes differ in color, so let the rune refresh paint them.
+                Secondary._runeReadyColor, Secondary._runeChargeColor = Display.resolveRuneColors(profile, c)
+                Display.secondary_Refresh()
+            else
+                for i = 1, #Secondary.pips do
+                    local pip = Secondary.pips[i]
+                    if pip and pip.SetStatusBarColor then
+                        local pc = Display.resolvePointColor(profile, i, c)
+                        pip.baseColor = pc
+                        pip:SetStatusBarColor(pc[1] or 1, pc[2] or 1, pc[3] or 1, pc[4] or 1)
+                    end
                 end
             end
         end

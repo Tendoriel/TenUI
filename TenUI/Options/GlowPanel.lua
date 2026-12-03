@@ -102,7 +102,7 @@ local function buildGlowPage(sc)
         local excludeBlizzard = (intent == "ready") or (intent == "maxStacks")
 
         local styleCtl, colorCtl
-        styleCtl = C.CreateDropdownLikeList(sc, def.label .. " Default Style",
+        styleCtl = C.CreateDropdownLikeList(sc, def.label .. " Style",
             defaultStyleValues(def.builtinStyle, excludeBlizzard),
             function()
                 local d = readGlowDefault(intent)
@@ -125,7 +125,7 @@ local function buildGlowPage(sc)
         styleCtl.layoutGroup = intent
         children[#children + 1] = styleCtl
 
-        colorCtl = C.CreateColorSwatch(sc, def.label .. " Default Color",
+        colorCtl = C.CreateColorSwatch(sc, def.label .. " Color",
             function()
                 local d = readGlowDefault(intent)
                 local c = d and d.color
@@ -158,7 +158,7 @@ local function buildGlowPage(sc)
     end
 
     children[#children + 1] = C.CreateHelpText(sc,
-        "Right-click an ability in CDM Bars to override its glow. For Pandemic, use Auras or right-click a tracked aura.")
+        "Right-click an ability in Cooldown Manager > Cooldowns to override its glow. For Pandemic, right-click an aura in Tracked Icons or Tracked Bars.")
 
     children[#children + 1] = C.CreateSubSection(sc, "Preview")
 
@@ -180,9 +180,8 @@ local function buildGlowPage(sc)
     local sampleTex = sampleIcon:CreateTexture(nil, "ARTWORK")
     sampleTex:SetAllPoints(sampleIcon)
     sampleTex:SetTexture("Interface\\Icons\\Spell_Nature_Lightning")
-    local sampleBorder = sampleIcon:CreateTexture(nil, "BORDER")
-    sampleBorder:SetAllPoints(sampleIcon)
-    sampleBorder:SetTexture("Interface\\Buttons\\UI-Quickslot2")
+    sampleTex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    C.Border(sampleIcon, Theme.color.line, "OVERLAY")
 
     local BTN_GAP = 4
     local previewBtns = {}

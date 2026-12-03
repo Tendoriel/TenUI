@@ -1,4 +1,5 @@
 local _, ns = ...
+local unpack = unpack or table.unpack
 
 local TrackedAuras = {}
 ns.TrackedAuras = TrackedAuras
@@ -57,6 +58,59 @@ local function applyBorder(button, regions, color)
     return regions
 end
 
+-- The native bar draws the ring only in the last one-stack interval.
+-- No Lua callback receives the aura's application count.
+function TrackedAuras:CreateStackGlow(parent)
+    local bar = CreateFrame("StatusBar", nil, parent)
+    bar:SetPoint("TOPLEFT", parent, "TOPLEFT", -3, 3)
+    bar:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", 3, -3)
+    bar:SetFrameLevel(parent:GetFrameLevel() + 1)
+    bar:EnableMouse(false)
+    bar:SetStatusBarTexture([[Interface\Common\WhiteIconFrame]])
+    bar:SetMinMaxValues(0, 1)
+    bar:SetValue(0)
+    local animation = bar:CreateAnimationGroup()
+    animation:SetLooping("BOUNCE")
+    local fade = animation:CreateAnimation("Alpha")
+    fade:SetFromAlpha(1)
+    fade:SetToAlpha(.25)
+    fade:SetDuration(.55)
+    bar:Hide()
+    return { bar = bar, animation = animation, fade = fade }
+end
+
+function TrackedAuras:SetStackGlow(state, settings, button)
+    local bar = state.bar
+    if not settings then
+        bar:Hide()
+        state.animation:Stop()
+        if button and state.threshold then pcall(button.ClearApplicationBar, button) end
+        state.threshold = nil
+        return
+    end
+    local cap = math.max(2, math.min(999, math.floor(tonumber(settings.threshold) or 5)))
+    if button and state.threshold ~= cap then
+        pcall(button.SetApplicationBar, button, bar, {
+            minApplications = cap - 1, maxApplications = cap,
+            interpolation = Enum.StatusBarInterpolation.Immediate,
+        })
+    elseif not button then
+        bar:SetMinMaxValues(cap - 1, cap)
+        bar:SetValue(cap)
+    end
+    state.threshold = cap
+    bar:SetStatusBarColor(unpack(settings.color or {1, .65, .12, 1}))
+    local mode = settings.style or "pulse"
+    if state.mode ~= mode or not bar:IsShown() then
+        state.animation:Stop()
+        bar:SetAlpha(1)
+        state.fade:SetDuration(mode == "fast" and .22 or .55)
+        bar:Show()
+        if mode ~= "steady" then state.animation:Play() end
+        state.mode = mode
+    end
+end
+
 local function makeRegions(button, isBar)
     local regions = {}
     local textParent = button
@@ -98,6 +152,15 @@ local function makeRegions(button, isBar)
     end
     regions.pandemic:SetAtlas(isBar and "UI-CooldownManager-PandemicBorderBar" or "UI-CooldownManager-PandemicBorder")
     regions.pandemic:Hide()
+    if button.AddPandemicActiveAnimation and regions.pandemic.CreateAnimationGroup then
+        local animation = regions.pandemic:CreateAnimationGroup()
+        animation:SetLooping("BOUNCE")
+        local alpha = animation:CreateAnimation("Alpha")
+        alpha:SetFromAlpha(1)
+        alpha:SetToAlpha(0.3)
+        alpha:SetDuration(0.5)
+        regions.pandemicPulse = animation
+    end
     return regions
 end
 
@@ -204,19 +267,13 @@ local function applyPandemicStyle(button, regions, config)
 
     local pulse = region == texture and style.pandemicStyle == "pulse"
     local animation = regions.pandemicPulse
-    if pulse and not animation and texture.CreateAnimationGroup and button.AddPandemicActiveAnimation then
-        animation = texture:CreateAnimationGroup()
-        animation:SetLooping("BOUNCE")
-        local alpha = animation:CreateAnimation("Alpha")
-        alpha:SetFromAlpha(1)
-        alpha:SetToAlpha(0.3)
-        alpha:SetDuration(0.5)
+    if pulse and animation and not regions.pandemicPulseBound then
         button:AddPandemicActiveAnimation(animation)
-        regions.pandemicPulse = animation
-    elseif not pulse and animation then
+        regions.pandemicPulseBound = true
+    elseif not pulse and regions.pandemicPulseBound then
         button:RemovePandemicActiveAnimation(animation)
         animation:Stop()
-        regions.pandemicPulse = nil
+        regions.pandemicPulseBound = nil
         texture:SetAlpha(1)
     end
     return customAnimation
@@ -398,6 +455,9 @@ local function applyStyle(button, regions, config, restyle)
     styleText(regions.count, button, style.count, "BOTTOMRIGHT")
     regions.timer:SetShown(style.showTimer)
     regions.count:SetShown(style.showCount)
+    if regions.stackGlow and (style.stackGlow or regions.stackGlow.threshold) then
+        TrackedAuras:SetStackGlow(regions.stackGlow, style.stackGlow, button)
+    end
     local pandemicAnimation = applyPandemicStyle(button, regions, config)
     applyGainFlash(button, regions, config)
     local lowTimeAnimation = applyLowTimeGlow(button, regions, config)
@@ -413,6 +473,7 @@ end
 local function createContainer(parent, unit)
     local container = CreateFrame("AuraContainer", nil, parent, "CustomAuraContainerTemplate")
     container:SetUnit(unit)
+    container:SetEnabled(true)
     return container
 end
 
@@ -518,6 +579,9 @@ local function createGroup(frame, key, unit, group)
                 regions.hiddenGlowTimer:SetAlpha(0)
             end
             group.buttons[button] = regions
+            if not config.isBar and unit == "player" and button.SetApplicationBar then
+                regions.stackGlow = TrackedAuras:CreateStackGlow(regions.effects)
+            end
             applyStyle(button, regions, current)
             bindRegions(button, regions, true, current.style)
         end,
@@ -956,6 +1020,9 @@ function TrackedAuras:SyncCooldownAura(icon, unit, ids, showText, showSwipe, tex
             container:SetAllPoints(frame)
             local cooldown = frame.cooldown or frame
             container:SetFrameLevel(cooldown:GetFrameLevel() + (unit == "player" and 9 or 5))
+            -- Keep the icon's hotkey and stack text above the aura that covers it.
+            local textLayer = frame.stack and frame.stack:GetParent()
+            if textLayer and textLayer ~= frame then textLayer:SetFrameLevel(math.max(textLayer:GetFrameLevel(), container:GetFrameLevel() + 2)) end
             container:AddAuraSlot("aura", unitFilters[unit], {
                 candidateFilters = { includeSpellIDs = ids },
                 initializeFrame = function(button)

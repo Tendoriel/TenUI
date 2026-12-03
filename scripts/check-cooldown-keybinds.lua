@@ -16,7 +16,7 @@ end
 GetMacroIndexByName = function() return 3 end
 GetMacroItem = noop
 GetMacroSpell = noop
-GetMacroBody = function() return "#showtooltip\n/use 13" end
+GetMacroBody = function() return "#showtooltip\n/use [combat] 13" end
 GetInventoryItemID = function(_, slot) if slot == 13 then return macroItem end end
 for i=1,3 do
     _G["ActionButton"..i] = {action=i, GetName=function() return "ActionButton"..i end}

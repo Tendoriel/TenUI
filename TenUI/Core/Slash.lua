@@ -204,6 +204,12 @@ local function handleDemo(rest)
     out("usage: |cffffd200/tenui demo widgets|r")
 end
 
+local function resetModuleSection(section)
+    if InCombatLockdown() then out("Cannot reset settings in combat.") return end
+    local ok, reason = ns:ApplyProfileSections({modules = {}}, {[section] = true})
+    out(ok and "Section reset. Undo is available in Profiles." or tostring(reason))
+end
+
 local function handleCastBar(rest)
     local raw = rest or ""
     local sub = raw:gsub("^%s+", ""):gsub("%s+$", ""):lower()
@@ -219,17 +225,7 @@ local function handleCastBar(rest)
         return
     end
     if sub == "reset" then
-        local mod = ns:GetModule("CastBar")
-        if not mod then
-            out("castbar module not registered")
-            return
-        end
-        local profile = ns:GetProfile()
-        profile.modules = profile.modules or {}
-        profile.modules.CastBar = nil
-        ns:DisableModule("CastBar")
-        ns:EnableModule("CastBar")
-        out("castbar module reset to defaults")
+        resetModuleSection("castbar")
         return
     end
 
@@ -293,17 +289,7 @@ end
 local function handleResources(rest)
     local sub = (rest or ""):gsub("^%s+", ""):gsub("%s+$", ""):lower()
     if sub == "reset" then
-        local mod = ns:GetModule("Resources")
-        if not mod then
-            out("resources module not registered")
-            return
-        end
-        local profile = ns:GetProfile()
-        profile.modules = profile.modules or {}
-        profile.modules.Resources = nil
-        ns:DisableModule("Resources")
-        ns:EnableModule("Resources")
-        out("resources module reset to defaults")
+        resetModuleSection("resources")
         return
     end
     if sub == "thldump" then
@@ -586,14 +572,7 @@ local function handleAuras(rest)
     end
 
     if sub == "reset" then
-        local mod = ns:GetModule("Auras")
-        if not mod then out("auras module not registered") return end
-        local profile = ns:GetProfile()
-        profile.modules = profile.modules or {}
-        profile.modules.Auras = nil
-        ns:DisableModule("Auras")
-        ns:EnableModule("Auras")
-        out("auras module reset to defaults")
+        resetModuleSection("auras")
         return
     end
 
@@ -1471,17 +1450,7 @@ local function handleBarsClear(rowInput)
 end
 
 local function handleBarsReset()
-    local mod = ns:GetModule("Bars")
-    if not mod then
-        out("bars module not registered")
-        return
-    end
-    local profile = ns:GetProfile()
-    profile.modules = profile.modules or {}
-    profile.modules.Bars = nil
-    ns:DisableModule("Bars")
-    ns:EnableModule("Bars")
-    out("bars module reset to defaults")
+    resetModuleSection("cdm")
 end
 
 local function handleBarsOverview()
@@ -2318,8 +2287,8 @@ local function handler(msg)
             out(("Probe N/A -- no DurationObject for spellID=%d"):format(spellID))
             return
         end
-        local live = probe:IsLive(durObj)
-        out(("[Probe] spellID=%d IsLive=%s"):format(spellID, tostring(live)))
+        local okLive, live = pcall(probe.IsLive, probe, durObj)
+        out(("[Probe] spellID=%d IsLive=%s"):format(spellID, okLive and tostring(live) or ("error: " .. tostring(live))))
         return
     end
 

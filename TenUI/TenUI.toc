@@ -1,8 +1,8 @@
-## Interface: 120105
+## Interface: 120107
 ## Title: TenUI
 ## Notes: Custom HUD: cooldowns, auras, resources, castbar, trinkets
 ## Author: tendoriel
-## Version: 0.6.5
+## Version: 0.7.0
 ## SavedVariables: TenUIDB, TendorHUDDB
 ## SavedVariablesPerCharacter: TenUICharDB, TendorHUDCharDB
 ## OptionalDeps: SharedMedia, Masque, Blizzard_AuraContainer

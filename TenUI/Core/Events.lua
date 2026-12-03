@@ -9,6 +9,7 @@ local dispatcher = CreateFrame("Frame", "TenUIEventFrame")
 ns.eventFrame = dispatcher
 
 local function dispatch(event, ...)
+    if event == "PLAYER_SPECIALIZATION_CHANGED" and (...) and (...) ~= "player" then return end
     local handlers = ns.eventHandlers[event]
     if not handlers then return end
     for i = 1, #handlers do
@@ -50,6 +51,8 @@ end
 function ns:UnregisterEvent(event, handler)
     local list = self.eventHandlers[event]
     if not list then return false end
+    list = {unpack(list)}
+    self.eventHandlers[event] = list
     for i = #list, 1, -1 do
         if list[i] == handler then
             tremove(list, i)
@@ -81,6 +84,8 @@ end
 function ns:UnregisterMessage(message, handler)
     local list = self.customEventHandlers[message]
     if not list then return false end
+    list = {unpack(list)}
+    self.customEventHandlers[message] = list
     for i = #list, 1, -1 do
         if list[i] == handler then
             tremove(list, i)

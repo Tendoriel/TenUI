@@ -308,7 +308,11 @@ local function restorePosition(f)
 end
 
 local function createFrame()
-    local f = CreateFrame("Frame", "TenUIDebugFrame", UIParent, "BasicFrameTemplateWithInset")
+    local f = CreateFrame("Frame", "TenUIDebugFrame", UIParent)
+    ns.UI.SkinWindow(f)
+    table.insert(UISpecialFrames, "TenUIDebugFrame")
+    local close = ns.UI.CreateCompactButton(f, "×", function() f:Hide() end, 24)
+    close:SetPoint("TOPRIGHT", -8, -5)
     f:SetSize(600, 400)
     f:SetFrameStrata("DIALOG")
     f:SetClampedToScreen(true)
@@ -330,6 +334,7 @@ local function createFrame()
     f.title = title
 
     function f:UpdateTitle()
+        self.pauseBtn.label:SetText(Debug._paused and "Resume" or "Pause")
         if Debug._paused then
             self.title:SetText("TenUI Debug Log  |cffffd200[PAUSED]|r")
         else
@@ -341,17 +346,21 @@ local function createFrame()
     hint:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -28)
     hint:SetPoint("TOPRIGHT", f, "TOPRIGHT", -10, -28)
     hint:SetJustifyH("LEFT")
-    hint:SetText("Click in the text area, Cmd+A to select all, Cmd+C to copy.")
+    local modifier = IsMacClient and IsMacClient() and "Cmd" or "Ctrl"
+    hint:SetText("Select the log, then press " .. modifier .. "+C to copy.")
     f.hint = hint
 
-    local clearBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    clearBtn:SetSize(70, 20)
-    clearBtn:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -8, 6)
-    clearBtn:SetText("Clear")
-    clearBtn:SetScript("OnClick", function()
-        Debug:Clear()
-    end)
-    f.clearBtn = clearBtn
+    local clearBtn = ns.UI.CreateCompactButton(f, "Clear", function() Debug:Clear() end, 70)
+    clearBtn:SetPoint("BOTTOMRIGHT", -8, 6)
+    f.pauseBtn = ns.UI.CreateCompactButton(f, "Pause", function()
+        if Debug._paused then Debug:Resume() else Debug:Pause() end
+    end, 76)
+    f.pauseBtn:SetPoint("RIGHT", clearBtn, "LEFT", -5, 0)
+    local copy = ns.UI.CreateCompactButton(f, "Select all", function()
+        f.editBox:SetFocus()
+        f.editBox:HighlightText()
+    end, 88)
+    copy:SetPoint("RIGHT", f.pauseBtn, "LEFT", -5, 0)
 
     local scroll = CreateFrame("ScrollFrame", "TenUIDebugScroll", f, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -46)

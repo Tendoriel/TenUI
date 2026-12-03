@@ -17,7 +17,7 @@ C_AddOns = { IsAddOnLoaded = function() return true end }
 C_StringUtil = { CreateNumericRuleFormatter = function() return { SetBreakpoints = noop } end }
 CreateFrame = function()
     return {
-        SetUnit = noop, SetAllPoints = noop, SetFrameLevel = noop, Hide = noop,
+        SetUnit = noop, SetEnabled = noop, SetAllPoints = noop, SetFrameLevel = noop, Hide = noop,
         AddAuraSlot = function(_, _, filter, config)
             assert(filter == "HELPFUL" and config.candidateFilters.includeSpellIDs[42])
             initialize = config.initializeFrame
@@ -43,3 +43,26 @@ for _, lazy in ipairs({ false, true }) do
     assert(lastAnchor == anchor)
 end
 print("PASS immediate and delayed native aura stack bindings and style changes")
+
+-- Check exactly what the native binding receives, including restyling a reused icon.
+Enum = {StatusBarInterpolation = {Immediate = 0}}
+local bar = {SetAlpha=noop, SetStatusBarColor=noop}
+function bar:Show() self.shown = true end
+function bar:Hide() self.shown = false end
+function bar:IsShown() return self.shown end
+local state = {bar=bar, animation={Play=noop,Stop=noop}, fade={SetDuration=noop}}
+local cap, binds = nil, 0
+local owner = {SetApplicationBar=function(_, host, binding)
+    assert(host == bar and binding.minApplications == binding.maxApplications - 1)
+    assert(binding.interpolation == Enum.StatusBarInterpolation.Immediate)
+    binds, cap = binds + 1, binding.maxApplications
+end, ClearApplicationBar=function() cap=nil end}
+ns.TrackedAuras:SetStackGlow(state, {threshold=5}, owner)
+assert(cap == 5 and bar.shown)
+ns.TrackedAuras:SetStackGlow(state, {threshold=5,style="fast"}, owner)
+assert(binds == 1 and state.mode == "fast")
+ns.TrackedAuras:SetStackGlow(state, {threshold=12,style="steady"}, owner)
+assert(cap == 12 and binds == 2)
+ns.TrackedAuras:SetStackGlow(state, nil, owner)
+assert(not bar.shown and not cap and not state.threshold)
+print("PASS native stack intervals, custom caps, animation changes and binding cleanup")

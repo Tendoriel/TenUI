@@ -124,11 +124,19 @@ local function resolveFont()
     return [[Fonts\FRIZQT__.TTF]]
 end
 
+local function positionBanner(frame)
+    local opts = getOpts() or {}
+    frame:ClearAllPoints()
+    frame:SetPoint(opts.point or "TOP", UIParent, opts.point or "TOP", opts.x or 0, opts.y or -120)
+end
+
 local function buildBanner()
     if TalentReminder.banner then return TalentReminder.banner end
     local f = CreateFrame("Frame", "TenUITalentBannerFrame", UIParent)
     f:SetSize(500, 30)
-    f:SetPoint("TOP", UIParent, "TOP", 0, -120)
+    positionBanner(f)
+    f._locked = true
+    ns.QoLDrag.Attach(f, getOpts)
     f:SetFrameStrata("HIGH")
     f:EnableMouse(false)
     local fs = f:CreateFontString(nil, "OVERLAY")
@@ -147,9 +155,9 @@ local function showBanner(text)
     f.text:SetTextColor(0.4, 0.85, 1, 1)
     f.text:SetText(text or "")
     f:Show()
-    if C_Timer and C_Timer.After then
+    if f._locked and C_Timer and C_Timer.After then
         C_Timer.After(BANNER_SECONDS, function()
-            if f:IsShown() and f.text:GetText() == text then
+            if f._locked and f:IsShown() and f.text:GetText() == text then
                 f:Hide()
             end
         end)
@@ -278,6 +286,15 @@ function TalentReminder:IsEnabled()
 end
 
 function TalentReminder:ApplyOptions()
+    if self.banner and not self.banner._dragging then positionBanner(self.banner) end
+end
+
+function TalentReminder:SetUnlocked(unlocked)
+    local f = buildBanner()
+    f._locked = not unlocked
+    f:EnableMouse(unlocked)
+    self:ApplyOptions()
+    if unlocked then showBanner("Talent loadout") else f:Hide() end
 end
 
 local function onReadyCheck()

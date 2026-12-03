@@ -354,7 +354,14 @@ function DragonRiding:Layout()
     self.wsIcon:SetPoint("BOTTOMLEFT", self.speedBar, "BOTTOMRIGHT", p.gap, 0)
     self.wsIcon:SetSize(iconSize, iconSize)
 
-    if ns.savedVarsReady and not InCombatLockdown() then
+    if self._preview then
+        -- Shrink the options preview to fit its box; the HUD itself keeps its size.
+        local box = self.anchor.frame
+        local bw, bh = box:GetWidth() or 0, box:GetHeight() or 0
+        local scale = 1
+        if bw > 0 and bh > 0 then scale = min(1, bw / totalW, (bh - 8) / totalH) end
+        content:SetScale(max(0.25, scale))
+    elseif ns.savedVarsReady and not InCombatLockdown() then
         ns:AutoFitAnchor("DragonRiding", totalW, totalH)
     end
 end
@@ -477,8 +484,12 @@ function DragonRiding:OnUpdate(dt)
     local p = self.profileRef
     if not p then return end
 
-    local _, curSpeed = self:GetSkyridingSpeed()
+    local gliding, curSpeed = self:GetSkyridingSpeed()
     local speedPct = curSpeed / BASE_RUN_SPEED * 100
+    if not gliding and self:IsEditMode() then
+        -- Grounded preview: swing across the Thrill threshold so both speed colors are visible.
+        speedPct = (p.thrillThreshold or 789) + (GetTime() % 4 < 2 and -140 or 70)
+    end
     local frac = (p.maxSpeed > 0) and (speedPct / p.maxSpeed) or 0
     frac = max(0, min(1, frac))
     if frac ~= self._lastSpeedApplied then
@@ -616,6 +627,55 @@ function DragonRiding:FormatCooldownText(remaining)
     else return format("%.1f", remaining) end
 end
 
+-- Options preview: the HUD's own widgets inside a settings frame, fed with sample values.
+local PREVIEW_CYCLE = 6
+
+function DragonRiding:CreatePreview(parent)
+    local view = setmetatable({ _built = true, _preview = true, anchor = { frame = parent } }, { __index = DragonRiding })
+    local content = CreateFrame("Frame", nil, parent)
+    content:EnableMouse(false)
+    view.content  = content
+    view.speedBar = createSpeedBar(content)
+    view.skyFrame = createStackFrame(content, SKYRIDING_PIPS)
+    view.swFrame  = createStackFrame(content, SECONDWIND_PIPS)
+    view.wsIcon   = createWhirlingSurgeIcon(content)
+    local clock, cycle, acc = 0, -1, 0
+    content:SetScript("OnUpdate", function(_, dt)
+        clock, acc = clock + dt, acc + dt
+        if acc < UPDATE_THROTTLE then return end
+        acc = 0
+        local n = floor(clock / PREVIEW_CYCLE)
+        if n ~= cycle then
+            cycle = n
+            view.wsIcon.cd:SetCooldown(GetTime() - (clock - n * PREVIEW_CYCLE), PREVIEW_CYCLE)
+        end
+        view:TickPreview((clock - n * PREVIEW_CYCLE) / PREVIEW_CYCLE)
+    end)
+    return view
+end
+
+function DragonRiding:RefreshPreview()
+    self.profileRef = DragonRiding:GetProfile()
+    if not self.profileRef then return end
+    self:Layout()
+    self:Redraw()
+end
+
+-- t runs 0..1 per cycle: speed swings across the Thrill marker, one charge of each row refills, Whirling Surge counts down.
+function DragonRiding:TickPreview(t)
+    local p = self.profileRef
+    if not p then return end
+    local maxSpeed = p.maxSpeed > 0 and p.maxSpeed or 1
+    local speedPct = maxSpeed * (0.35 + 0.5 * math.sin(t * math.pi))
+    self.speedBar:SetValue(speedPct / maxSpeed)
+    self.speedBar.text:SetText(format("%d%%", floor(speedPct + 0.5)))
+    local col = (p.thrillColorToggle and speedPct >= (p.thrillThreshold or 0)) and p.thrillColor or p.normalColor
+    self.speedBar:SetStatusBarColor(col.r, col.g, col.b, col.a)
+    applyPipRow(self.skyFrame.pips, SKYRIDING_PIPS, 4, SKYRIDING_PIPS, t, -1, 0, p.skyridingFilled, 0.4)
+    applyPipRow(self.swFrame.pips, SECONDWIND_PIPS, 2, SECONDWIND_PIPS, t, -1, 0, p.secondWindFilled, 0.4)
+    self.wsIcon.text:SetText(self:FormatCooldownText(PREVIEW_CYCLE * (1 - t)))
+end
+
 local function dragonRiding_OnUpdate(_, dt)
     DragonRiding:OnUpdate(dt)
 end
@@ -635,7 +695,8 @@ function DragonRiding:UnregisterSpellEvents()
 end
 
 function DragonRiding:IsEditMode()
-    return ns.EditMode and ns.EditMode.IsActive and ns.EditMode:IsActive() == true
+    return (self._previewUntil and GetTime() < self._previewUntil and not InCombatLockdown())
+        or (ns.EditMode and ns.EditMode.IsActive and ns.EditMode:IsActive() == true)
 end
 
 function DragonRiding:UpdateVisibility()

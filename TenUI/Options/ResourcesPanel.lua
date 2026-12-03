@@ -565,21 +565,22 @@ local function buildEmbeddedPreview(block)
                             end
                         end
                         if secKind == "runes" then
+                            local ready = entry and entry.runeReadyColor or sc2
+                            local charge = entry and entry.runeChargeColor
+                                or { (sc2[1] or 1) * 0.6, (sc2[2] or 1) * 0.6, (sc2[3] or 1) * 0.6, sc2[4] or 1 }
                             if i > n - 2 then
                                 p:SetValue(0.5)
-                                p:SetStatusBarColor((sc2[1] or 1) * 0.6,
-                                    (sc2[2] or 1) * 0.6, (sc2[3] or 1) * 0.6, sc2[4] or 1)
+                                p:SetStatusBarColor(charge[1] or 1, charge[2] or 1, charge[3] or 1, charge[4] or 1)
                                 if p.text then p.text:SetText("5") end
                             else
                                 p:SetValue(1)
-                                p:SetStatusBarColor(sc2[1] or 1, sc2[2] or 1,
-                                    sc2[3] or 1, sc2[4] or 1)
+                                p:SetStatusBarColor(ready[1] or 1, ready[2] or 1, ready[3] or 1, ready[4] or 1)
                                 if p.text then p.text:SetText("") end
                             end
                         else
+                            local pc = entry and type(entry.pointColors) == "table" and entry.pointColors[i] or sc2
                             p:SetValue(i <= 3 and 1 or 0)
-                            p:SetStatusBarColor(sc2[1] or 1, sc2[2] or 1,
-                                sc2[3] or 1, sc2[4] or 1)
+                            p:SetStatusBarColor(pc[1] or 1, pc[2] or 1, pc[3] or 1, pc[4] or 1)
                         end
                     end
                     layoutPips()
@@ -629,8 +630,8 @@ local function buildResourcesPage(sc)
     local previewBlock = CreateFrame("Frame", nil, previewParent)
     previewBlock:SetHeight(PREVIEW_EST_H)
     if pinned then
-        previewBlock:SetPoint("TOPLEFT",  pinned, "TOPLEFT",  8, 0)
-        previewBlock:SetPoint("TOPRIGHT", pinned, "TOPRIGHT", -4, 0)
+        previewBlock:SetPoint("TOPLEFT",  pinned, "TOPLEFT",  12, 0)
+        previewBlock:SetPoint("TOPRIGHT", pinned, "TOPRIGHT", -12, 0)
     else
         children[#children + 1] = previewBlock
     end
@@ -726,8 +727,9 @@ local function buildResourcesPage(sc)
             if c then return c[1], c[2], c[3], c[4] or 1 end
             if ns.Resources and ns.Resources.Primary then
                 local desc = ns.Resources.Primary.desc
-                if desc and desc.color then
-                    local dc = desc.color
+                local D = ns.Resources_Display
+                local dc = desc and (desc.color or (desc.powerName == "Mana" and D and D.getManaColor and D.getManaColor()))
+                if dc then
                     return dc[1], dc[2], dc[3], dc[4] or 1
                 end
             end
@@ -905,6 +907,7 @@ local function buildResourcesPage(sc)
     )
 
     starts[#children+1] = "Primary"
+    children[#children + 1] = C.CreateSubSection(sc, "Primary Text")
     children[#children + 1] = C.CreateFontDropdown(sc, "Primary Font",
         function()
             local rp = getResProfile()
@@ -950,7 +953,7 @@ local function buildResourcesPage(sc)
             local rp = getResProfile()
             rp.primary.fontAnchor = v
             applyOptions()
-        end
+        end, false
     )
 
     children[#children + 1] = C.CreateSlider(sc, "Primary Font Offset X", -40, 40, 1,
@@ -1066,6 +1069,46 @@ local function buildResourcesPage(sc)
             end
             applyOptions()
         end, { 0.5, 0.5, 0.5, 1 })
+
+    local secKind = descriptor and descriptor.secondary and descriptor.secondary.kind
+    if secKind == "shards" then
+        children[#children + 1] = C.CreateColorSwatchRow(sc, "Point Colors", 10,
+            function()
+                local live = ns.Resources and ns.Resources.Secondary
+                return live and live._kind == "shards" and #live.pips or 0
+            end,
+            function(i)
+                local live = ns.Resources and ns.Resources.Secondary
+                local pip = live and live.pips[i]
+                local c = pip and pip.baseColor or { 1, 1, 1, 1 }
+                return c[1] or 1, c[2] or 1, c[3] or 1, c[4] or 1
+            end,
+            function(i, r, g, b, a)
+                local entry = getActiveSpecColorEntry()
+                if not entry then return end
+                entry.pointColors = entry.pointColors or {}
+                entry.pointColors[i] = r and { r, g, b, a or 1 } or nil
+                applyOptions()
+            end)
+    elseif secKind == "runes" then
+        for _, pair in ipairs({ { "runeReadyColor", "Ready Rune Color", 1 }, { "runeChargeColor", "Recharging Rune Color", 0.65 } }) do
+            local key, label, shade = pair[1], pair[2], pair[3]
+            children[#children + 1] = C.CreateColorSwatch(sc, label,
+                function()
+                    local entry = getActiveSpecColorEntry()
+                    local c = entry and entry[key]
+                    if c then return c[1], c[2], c[3], c[4] or 1 end
+                    local base = entry and entry.secondary or (descriptor.secondary.color or { 0.77, 0.12, 0.23, 1 })
+                    return (base[1] or 1) * shade, (base[2] or 1) * shade, (base[3] or 1) * shade, base[4] or 1
+                end,
+                function(r, g, b, a)
+                    local entry = getActiveSpecColorEntry()
+                    -- The empty default makes right-click clear the override.
+                    if entry then entry[key] = r and { r, g, b, a or 1 } or nil end
+                    applyOptions()
+                end, {})
+        end
+    end
 
     children[#children + 1] = C.CreateStatusBarTextureDropdown(sc, "Secondary Bar Texture",
         function()
@@ -1226,7 +1269,7 @@ local function buildResourcesPage(sc)
         function(v)
             getSecText().anchor = v
             applyOptions()
-        end
+        end, false
     )
 
     children[#children + 1] = C.CreateSlider(sc, "Secondary Text Offset X", -40, 40, 1,
@@ -1273,6 +1316,7 @@ local function buildResourcesPage(sc)
                     ns.Anchors:SaveSize(rt.frame)
                 end
             end
+            if _previewRefresh then pcall(_previewRefresh) end
         end, 240)
 
     children[#children + 1] = C.CreateSlider(sc, "Primary Height", 8, 60, 1,
@@ -1292,9 +1336,11 @@ local function buildResourcesPage(sc)
                     ns.Anchors:SaveSize(rt.frame)
                 end
             end
+            if _previewRefresh then pcall(_previewRefresh) end
         end, 18)
 
     starts[#children+1] = "Secondary & Spec"
+    children[#children + 1] = C.CreateSubSection(sc, "Secondary Dimensions")
     children[#children + 1] = C.CreateSlider(sc, "Secondary Width", 40, 600, 1,
         function()
             local rt = ns:GetAnchor("ResourceSecondary")
@@ -1312,6 +1358,7 @@ local function buildResourcesPage(sc)
                     ns.Anchors:SaveSize(rt.frame)
                 end
             end
+            if _previewRefresh then pcall(_previewRefresh) end
         end, 240)
 
     children[#children + 1] = C.CreateSlider(sc, "Secondary Height", 8, 60, 1,
@@ -1331,6 +1378,7 @@ local function buildResourcesPage(sc)
                     ns.Anchors:SaveSize(rt.frame)
                 end
             end
+            if _previewRefresh then pcall(_previewRefresh) end
         end, 16)
 
     local byControl = {}

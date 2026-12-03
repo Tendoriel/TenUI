@@ -6,6 +6,7 @@ move-folders:
     TenUI/TenUI: TenUI
 
 ignore:
+    - ux
     - docs
     - _ref
     - _design
@@ -22,6 +23,8 @@ ignore:
     - CHANGELOG.md
     - .pkgmeta
     - .claude
+    - .omc
+    - TenUI/.omc
     - .github
     - "*.jsx"
     - .DS_Store

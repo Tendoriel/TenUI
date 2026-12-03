@@ -34,6 +34,7 @@ local DEFAULTS = {
     enabled = true,
     crossViewerPrefer = "bar",
     respectCDMHidden = false,
+    showKnownOnly = false,
     lowTimeText = {
         enabled   = false,
         threshold = 5,
@@ -425,7 +426,7 @@ local function itemHasCooldownID(item)
     if type(item) ~= "table" then return false end
     local id = item.cooldownID
     if type(id) == "number" and id > 0 then return true end
-    if type(item.GetCooldownID) == "function" then
+    if not InCombatLockdown() and type(item.GetCooldownID) == "function" then
         local ok, gid = pcall(item.GetCooldownID, item)
         if ok and type(gid) == "number" and gid > 0 then return true end
     end
@@ -456,7 +457,7 @@ local function readItemIconTexture(item)
             if ok and ns._auraPresentTruthy(tex) then return tex end
         end
     end
-    if type(item.GetIconTexture) == "function" then
+    if not InCombatLockdown() and type(item.GetIconTexture) == "function" then
         local ok, region = pcall(item.GetIconTexture, item)
         if ok and type(region) == "table" and type(region.GetTexture) == "function" then
             local ok2, tex = pcall(region.GetTexture, region)
@@ -481,7 +482,7 @@ local function readItemStackText(item)
     if type(item.Icon) == "table" then
         candidates[#candidates + 1] = item.Icon.Applications
     end
-    if type(item.GetApplicationsFontString) == "function" then
+    if not InCombatLockdown() and type(item.GetApplicationsFontString) == "function" then
         local ok, fs = pcall(item.GetApplicationsFontString, item)
         if ok and type(fs) == "table" then candidates[#candidates + 1] = fs end
     end
@@ -504,14 +505,14 @@ local function readItemSpellID(item)
             return cached
         end
     end
-    if type(item.GetSpellID) == "function" then
+    if not InCombatLockdown() and type(item.GetSpellID) == "function" then
         local ok, sid = pcall(item.GetSpellID, item)
         if ok and type(sid) == "number" then
             if isSecret(sid) then return sid end
             if sid ~= 0 then return sid end
         end
     end
-    if type(item.GetBaseSpellID) == "function" then
+    if not InCombatLockdown() and type(item.GetBaseSpellID) == "function" then
         local ok, sid = pcall(item.GetBaseSpellID, item)
         if ok and type(sid) == "number" then
             if isSecret(sid) then return sid end
@@ -649,11 +650,11 @@ function Auras._childMatchesSummonSpell(child, summonSpellID)
             end
         end
     end
-    if type(child.GetSpellID) == "function" then
+    if not InCombatLockdown() and type(child.GetSpellID) == "function" then
         local okS, s = pcall(child.GetSpellID, child)
         if okS and eq(s) then return true end
     end
-    if type(child.GetBaseSpellID) == "function" then
+    if not InCombatLockdown() and type(child.GetBaseSpellID) == "function" then
         local okB, b = pcall(child.GetBaseSpellID, child)
         if okB and eq(b) then return true end
     end
@@ -859,7 +860,7 @@ end
 local function readBarName(item)
     if type(item) ~= "table" then return nil end
     if type(item._barName) == "string" then return item._barName end
-    if type(item.GetNameFontString) == "function" then
+    if not InCombatLockdown() and type(item.GetNameFontString) == "function" then
         local ok, fs = pcall(item.GetNameFontString, item)
         if ok and type(fs) == "table" and type(fs.GetText) == "function" then
             local ok2, txt = pcall(fs.GetText, fs)
@@ -879,7 +880,7 @@ local function readBarDuration(item)
         end
         return ""
     end
-    if type(item.GetDurationFontString) == "function" then
+    if not InCombatLockdown() and type(item.GetDurationFontString) == "function" then
         local ok, fs = pcall(item.GetDurationFontString, item)
         if ok and type(fs) == "table" and type(fs.GetText) == "function" then
             local ok2, txt = pcall(fs.GetText, fs)
@@ -2931,7 +2932,7 @@ readBlizzardPandemic = function(item)
         return true
     end
 
-    if type(item.IsInPandemicTime) == "function" then
+    if not InCombatLockdown() and type(item.IsInPandemicTime) == "function" then
         local okI, inT = pcall(item.IsInPandemicTime, item, GetTime())
         if okI then
             if safeTruthy(inT) then return true end
@@ -3088,7 +3089,7 @@ local function readChildCooldownID(child)
         id = icon.cooldownID
         if type(id) == "number" and id > 0 then return id end
     end
-    if type(child.GetCooldownID) == "function" then
+    if not InCombatLockdown() and type(child.GetCooldownID) == "function" then
         local ok, gid = pcall(child.GetCooldownID, child)
         if ok and type(gid) == "number" and gid > 0 then return gid end
     end
@@ -3100,7 +3101,7 @@ function Auras._childIsActiveSecretSafe(child)
     if child.auraInstanceID ~= nil then return true end
     local icon = child.Icon
     if type(icon) == "table" and icon.auraInstanceID ~= nil then return true end
-    if type(child.IsActive) == "function" then
+    if not InCombatLockdown() and type(child.IsActive) == "function" then
         local ok, active = pcall(child.IsActive, child)
         if ok then return active and true or false end
     end
@@ -3243,7 +3244,7 @@ end
 Auras._readLiveBarDurationText = function(cooldownID)
     local child = findLiveViewerChildByCooldownID(cooldownID, "TrackedBars")
     if type(child) ~= "table" then return nil end
-    if type(child.GetDurationFontString) == "function" then
+    if not InCombatLockdown() and type(child.GetDurationFontString) == "function" then
         local okFS, fs = pcall(child.GetDurationFontString, child)
         if okFS and type(fs) == "table" and type(fs.GetText) == "function" then
             local okTxt, txt = pcall(fs.GetText, fs)
@@ -3311,7 +3312,7 @@ function Auras._viewerChildAuraInstanceID(child)
         local ok2 = pcall(function() aInst = child.Icon.auraInstanceID end)
         if ok2 and aInst ~= nil then return aInst end
     end
-    if type(child.GetAuraSpellInstanceID) == "function" then
+    if not InCombatLockdown() and type(child.GetAuraSpellInstanceID) == "function" then
         local ok3, v = pcall(child.GetAuraSpellInstanceID, child)
         if ok3 and v ~= nil then return v end
     end
@@ -3686,7 +3687,7 @@ function Auras._mirrorBlizzBarIntoSlot(slot, child, opts)
         local ok, b = pcall(function() return child.Bar end)
         if ok and type(b) == "table" then blizzBar = b end
     end
-    if blizzBar == nil and type(child.GetBarFrame) == "function" then
+    if not InCombatLockdown() and blizzBar == nil and type(child.GetBarFrame) == "function" then
         local ok, b = pcall(child.GetBarFrame, child)
         if ok and type(b) == "table" then blizzBar = b end
     end
@@ -5302,16 +5303,26 @@ function Auras:OpenBlizzardCDMSettings()
     if InCombatLockdown and InCombatLockdown() then
         return false, "combat"
     end
+    if C_Secrets and C_Secrets.ShouldAurasBeSecret and C_Secrets.ShouldAurasBeSecret() then
+        return false, "restricted"
+    end
     local panel = _G and _G.CooldownViewerSettings
-    if type(panel) ~= "table" or type(panel.TogglePanel) ~= "function" then
+    if type(panel) ~= "table" or type(panel.Show) ~= "function" then
         return false, "unavailable"
     end
-    local shown = type(panel.IsShown) == "function" and panel:IsShown()
-    if shown then return true, "already-open" end
-    local cmd = _G.SLASH_COOLDOWNMANAGER1
-    if not cmd or not ChatFrame_OpenChat then return false, "unavailable" end
-    ChatFrame_OpenChat(cmd)
-    return true, "press-enter"
+    if type(panel.IsShown) == "function" and panel:IsShown() then
+        if type(panel.Hide) == "function" then
+            panel:Hide()
+            return true, "closed"
+        end
+        return true, "already-open"
+    end
+    self._returnFromCDM = (ns.Options and ns.Options._isOpen) and true or nil
+    if self._returnFromCDM and ns.Options and ns.Options.Close then
+        ns.Options:Close()
+    end
+    panel:Show()
+    return true, "opened"
 end
 
 function Auras._lowTimeTextClamp01(v)
@@ -5892,6 +5903,7 @@ local MIRROR_EVENTS = {
     "PLAYER_REGEN_DISABLED",
     "PLAYER_TARGET_CHANGED",
     "PLAYER_TOTEM_UPDATE",
+    "PLAYER_EQUIPMENT_CHANGED",
     "SPELL_UPDATE_COOLDOWN",
 }
 
@@ -5942,15 +5954,22 @@ function Auras:OnEnable(_, profile)
         local ef = self._mirrorFrame
         local mod = self
         ef:SetScript("OnEvent", function(_, event, ...)
+            if event == "PLAYER_SPECIALIZATION_CHANGED" and (...) and (...) ~= "player" then return end
             if event == "ADDON_RESTRICTION_STATE_CHANGED" then
                 local _, state = ...
-                if state == Enum.AddOnRestrictionState.Inactive then mod:RequestRefresh() end
+                if state == Enum.AddOnRestrictionState.Inactive then scheduleScan() end
                 return
             end
             if event == "PLAYER_REGEN_ENABLED" then
                 mod:RefreshTrackedAuraCatalog()
             end
-            if event == "PLAYER_ENTERING_WORLD" then
+            if event == "PLAYER_EQUIPMENT_CHANGED" then
+                local slotID = ...
+                if slotID == 13 or slotID == 14 or slotID == nil then
+                    scheduleScan()
+                end
+            elseif event == "PLAYER_ENTERING_WORLD" then
+                C_Timer.After(0.5, scheduleScan)
                 scheduleScan()
             end
             if event == "TRAIT_CONFIG_UPDATED"
@@ -5964,6 +5983,9 @@ function Auras:OnEnable(_, profile)
                or event == "PLAYER_SPECIALIZATION_CHANGED" then
                 mod:_ResyncScope()
                 scheduleScan()
+                if event == "COOLDOWN_VIEWER_DATA_LOADED" and C_Timer and C_Timer.After then
+                    C_Timer.After(0.5, scheduleScan)
+                end
                 if mod._enabled then pcall(mod.PrewarmDisplays, mod) end
                 return
             end
@@ -5991,7 +6013,9 @@ function Auras:OnEnable(_, profile)
     do
         local ef = self._scopeEventFrame
         local mod = self
-        ef:SetScript("OnEvent", function() mod:_ResyncScope() end)
+        ef:SetScript("OnEvent", function(_, event, unit)
+            if event ~= "PLAYER_SPECIALIZATION_CHANGED" or not unit or unit == "player" then mod:_ResyncScope() end
+        end)
         ef:RegisterEvent("PLAYER_SPECIALIZATION_CHANGED")
         ef:RegisterEvent("PLAYER_ENTERING_WORLD")
     end
@@ -6010,8 +6034,21 @@ function Auras:OnEnable(_, profile)
     if not self._cdmLayoutHooked and EventRegistry and EventRegistry.RegisterCallback then
         self._cdmLayoutHooked = true
         EventRegistry:RegisterCallback("CooldownViewerSettings.OnDataChanged", scheduleScan, self)
-        EventRegistry:RegisterCallback("CooldownViewerSettings.OnShow", scheduleScan, self)
-        EventRegistry:RegisterCallback("CooldownViewerSettings.OnHide", scheduleScan, self)
+        EventRegistry:RegisterCallback("CooldownViewerSettings.OnShow", function()
+            if self._returnFromCDM and ns.Options._isOpen then ns.Options:Close() end
+            scheduleScan()
+        end, self)
+        EventRegistry:RegisterCallback("CooldownViewerSettings.OnHide", function()
+            scheduleScan()
+            if self._returnFromCDM then
+                self._returnFromCDM = nil
+                C_Timer.After(0, function()
+                    if not InCombatLockdown() and ns.Options and ns.Options.Open then
+                        ns.Options:Open()
+                    end
+                end)
+            end
+        end, self)
     end
 
     if C_Timer and C_Timer.After then
@@ -6155,6 +6192,24 @@ local function liveRenderCategoryMap()
         rankByCategory[def.cat] = rank
     end
 
+    for _, liveDef in ipairs({
+        { viewer = ICON_VIEWER_NAME, displayType = "TrackedIcon", cat = (enum and enum.TrackedBuff) or CATEGORY_TRACKED_BUFF },
+        { viewer = BAR_VIEWER_NAME,  displayType = "TrackedBars", cat = (enum and enum.TrackedBar)  or CATEGORY_TRACKED_BAR },
+    }) do
+        local viewer = getViewer(liveDef.viewer)
+        if viewer then
+            local items = getItemFrames(viewer) or {}
+            local rank = rankByCategory[liveDef.cat]
+            for i = 1, #items do
+                local cdID = readChildCooldownID(items[i])
+                if cdID and (not sawOrdered or map[cdID] == nil) then
+                    map[cdID] = liveDef.displayType
+                    if rank and rank[cdID] == nil then rank[cdID] = 1000 + i end
+                end
+            end
+        end
+    end
+
     _liveRenderCat.map = map
     _liveRenderCat.source = sawOrdered and "ordered" or "static"
     _liveRenderCat.rankByCategory = rankByCategory
@@ -6289,6 +6344,14 @@ local SetAuraInstanceInfo = Auras._cdm.SetAuraInstanceInfo
 local ClearAuraInstanceInfo = Auras._cdm.ClearAuraInstanceInfo
 local SpellIDMatchesAnyAssociatedSpellIDs = Auras._cdm.SpellIDMatchesAnyAssociatedSpellIDs
 
+-- Blizzard's potion and healthstone rows carry no spell until one is used; their spell category is the only identity.
+local CONSUMABLE_CATEGORIES = {
+    [4]    = { "COOLDOWN_VIEWER_TOOLTIP_POTION_COMBAT_TITLE", "Combat Potion", "Interface\\Icons\\INV_Potion_114" },
+    [30]   = { "COOLDOWN_VIEWER_TOOLTIP_POTION_HEALTH_TITLE", "Health Potion", "Interface\\Icons\\INV_Potion_54" },
+    [1711] = { "COOLDOWN_VIEWER_TOOLTIP_POTION_HEALTHSTONE_TITLE", "Healthstone", "Interface\\Icons\\Warlock_ Healthstone" },
+    [2566] = { "COOLDOWN_VIEWER_TOOLTIP_POTION_DEMONIC_HEALTHSTONE_TITLE", "Demonic Healthstone", "Interface\\Icons\\Warlock_ Bloodstone" },
+}
+
 local function buildCatalogEntry(cdID, info, source, normCategory)
     local function readableID(value)
         if not isSecret(value) then return tonumber(value) end
@@ -6305,6 +6368,17 @@ local function buildCatalogEntry(cdID, info, source, normCategory)
             if lsid then linked[#linked + 1] = lsid end
         end
         if #linked == 0 then linked = nil end
+    end
+
+    local category = readableID(info.category)
+    if category == Enum.CooldownViewerCategory.EquipSlotTracked and category ~= nil then
+        Auras._equipAuraIDs = Auras._equipAuraIDs or {}
+        local id = linked and linked[1]
+        local raw = info.linkedSpellIDs
+        if not isSecret(raw) and not (type(raw) == "table" and isSecret(raw[1])) then
+            Auras._equipAuraIDs[cdID] = id
+        end
+        spellID = spellID or id or Auras._equipAuraIDs[cdID]
     end
 
     local isKnown = true
@@ -6342,6 +6416,12 @@ local function buildCatalogEntry(cdID, info, source, normCategory)
     RefreshDisplayFields(entry)
     entry.label = entry.displayName or cdmLabelAndIcon(GetDisplaySpellID(entry))
     entry.icon  = entry.displayIcon
+    local consumable = not GetDisplaySpellID(entry) and CONSUMABLE_CATEGORIES[readableID(info.spellCategoryID) or 0]
+    if consumable then
+        local title = _G[consumable[1]]
+        entry.label = type(title) == "string" and title ~= "" and title or consumable[2]
+        entry.icon = entry.icon or consumable[3]
+    end
     return entry
 end
 
@@ -6381,8 +6461,8 @@ function buildAuraCatalog(displayType)
             { cat = (enum and enum.TrackedBuff) or CATEGORY_TRACKED_BUFF, displayType = "TrackedIcon" },
             { cat = (enum and enum.TrackedBar)  or CATEGORY_TRACKED_BAR,  displayType = "TrackedBars" },
         }
-        if enum and enum.SpecAgnosticTracked then
-            defs[#defs + 1] = { cat = enum.SpecAgnosticTracked, displayType = "TrackedIcon" }
+        for _, name in ipairs({"SpecAgnosticTracked", "EquipSlotTracked", "GroupBuff"}) do
+            if enum and enum[name] then defs[#defs + 1] = { cat = enum[name], displayType = "TrackedIcon" } end
         end
         local order = {}
         local seen = {}
@@ -6422,7 +6502,14 @@ function buildAuraCatalog(displayType)
     for ci = 1, #candidates do
         local cand = candidates[ci]
         local cdID = cand.cooldownID
-        local renderDisplayType = resolveRenderDisplayType(cdID, cand.staticDisplayType)
+        local blizzardDisplay = resolveRenderDisplayType(cdID, cand.staticDisplayType)
+        local renderDisplayType = blizzardDisplay
+        local profile = ns.savedVarsReady and ns:GetProfile()
+        local settings = profile and profile.auras and profile.auras["cdm:" .. cdID]
+        local displayTarget = settings and settings.displayTarget
+        local hasTargetOverride = (displayTarget == "bar" or displayTarget == "icon")
+        if displayTarget == "bar" then renderDisplayType = "TrackedBars"
+        elseif displayTarget == "icon" then renderDisplayType = "TrackedIcon" end
         if renderDisplayType == displayType then
         local _resCategory, source, normCategory = cdmCategoryFor(renderDisplayType)
         local info
@@ -6433,14 +6520,20 @@ function buildAuraCatalog(displayType)
         local hidden = Auras._IsCDMLayoutHidden(merged)
         if ok2 and not isSecret(info) and type(info) == "table"
            and not isSecret(info.isInvisible) and not info.isInvisible
-           and not (respectHidden and hidden) then
+           and not (respectHidden and hidden and not hasTargetOverride) then
             local entry = buildCatalogEntry(cdID, info, source, normCategory)
+            entry.blizzardDisplay = blizzardDisplay
+            entry.displayTarget = hasTargetOverride and displayTarget or nil
             if merged and not isSecret(merged.category) then
                 local category = merged.category
                 local enum = Enum and Enum.CooldownViewerCategory
                 entry.blizzardTracked = not hidden and
                     (category == CATEGORY_TRACKED_BUFF or category == CATEGORY_TRACKED_BAR
-                        or (enum and enum.SpecAgnosticTracked ~= nil and category == enum.SpecAgnosticTracked)) or false
+                        or (enum ~= nil and (
+                            (enum.SpecAgnosticTracked ~= nil and category == enum.SpecAgnosticTracked)
+                            or (enum.GroupBuff ~= nil and category == enum.GroupBuff)
+                            or (enum.EquipSlotTracked ~= nil and category == enum.EquipSlotTracked)
+                        ))) or false
             end
             local okA, active = pcall(cdmActiveForInfo, {
                 cooldownID             = entry.cooldownID,
@@ -6694,7 +6787,8 @@ local function tryResolveEntryBySpellID(entry, unit, filter)
         if ad then return ad, sid end
         ad, sid = try(entry.overrideSpellID)
         if ad then return ad, sid end
-        return try(entry.spellID)
+        ad, sid = try(entry.spellID)
+        if ad then return ad, sid end
     end
     local ids = entry.matchSpellIDs
     if type(ids) ~= "table" then return nil end
@@ -7691,7 +7785,7 @@ buildActiveFromCatalog = function(displayType, preview)
 end
 
 function Auras:ScanBlizzardCDMAuras()
-    if self._catalogScanned and InCombatLockdown and InCombatLockdown() then
+    if self._catalogScanned and (InCombatLockdown() or (C_Secrets and C_Secrets.ShouldAurasBeSecret and C_Secrets.ShouldAurasBeSecret())) then
         dlog("ScanBlizzardCDMAuras: skipped (combat) cachedIcon=%d cachedBars=%d",
             _lastCatalogCounts.TrackedIcon or 0, _lastCatalogCounts.TrackedBars or 0)
         return _lastCatalogCounts.TrackedIcon, _lastCatalogCounts.TrackedBars
@@ -7794,6 +7888,7 @@ function ensureAuraCacheFrame()
     Auras._registeredAuraCache = true
     Auras._auraCacheFrame = _auraCacheFrame
     _auraCacheFrame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3)
+        if event == "PLAYER_SPECIALIZATION_CHANGED" and arg1 and arg1 ~= "player" then return end
         if event == "UNIT_SPELLCAST_SUCCEEDED" then
             if arg1 == "player" then
                 pcall(Auras._handleSummonCast, arg3)
@@ -7935,6 +8030,8 @@ function Auras:GetTrackedAuraList(displayType)
             category               = e.category,
             active                 = e.active,
             cdmTracked             = tracked,
+            blizzardDisplay        = e.blizzardDisplay,
+            displayTarget          = e.displayTarget,
         }
     end
     return out
@@ -7987,6 +8084,8 @@ function Auras:GetConfiguredAuraList(displayType)
                 active                 = e.active,
                 cdmTracked             = tracked,
                 displayEnabled         = entryDisplayEnabled(e),
+                blizzardDisplay        = e.blizzardDisplay,
+                displayTarget          = e.displayTarget,
                 _orderRank             = (order and order[e.stableEntryID])
                     or offset + (orderRank[tonumber(e.cooldownID)] or math.huge),
             }

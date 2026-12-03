@@ -325,7 +325,7 @@ function ns:InitializeSavedVars()
         _G.TenUICharDB = deepCopy(_G.TendorHUDCharDB)
     end
 
-    if _G.TenUIDB == nil then
+    if type(_G.TenUIDB) ~= "table" then
         _G.TenUIDB = deepCopy(self.dbDefaults)
     else
         migrate(_G.TenUIDB)

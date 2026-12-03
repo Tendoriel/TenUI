@@ -81,6 +81,7 @@ local function _historyPush(event, name, fields)
 end
 
 local function _tracePush(anchorName, event, fields)
+    if not (ns.db and ns.db.debug and ns.db.debug.enabled) then return end
     if type(anchorName) ~= "string" or anchorName == "" then return end
     local ring = _trace[anchorName]
     if not ring then
@@ -376,6 +377,7 @@ local function applyPosition(anchor, pos)
     elseif widthMatchAnchors[name] and w ~= oldWidth then
         ns:Fire("ANCHOR_RESIZED", name, w, h)
     end
+    if ns.RefreshHUDActions then ns.RefreshHUDActions() end
 end
 
 local function anchor_OnDragStart(self)
@@ -885,7 +887,7 @@ local function migratePointCanonicalization(saved)
     for name, runtime in pairs(registry) do
         local entry = saved[name]
         if type(entry) == "table"
-           and type(entry.point) == "string" and VALID_POINTS[entry.point] then
+           and not entry.attachTo and type(entry.point) == "string" and VALID_POINTS[entry.point] then
             local canon = (runtime.def and runtime.def.default and runtime.def.default.point) or "CENTER"
             if not VALID_POINTS[canon] then canon = "CENTER" end
             if entry.point ~= canon then
@@ -912,6 +914,8 @@ local function migratePointCanonicalization(saved)
 end
 
 function Anchors:ApplyProfile()
+    if InCombatLockdown() then self._pendingApplyProfile = true return end
+    self._pendingApplyProfile = nil
     if not ns.savedVarsReady then return end
     local saved = getProfileAnchors()
     wipeDeprecatedBuffsDebuffs(saved)
@@ -1118,12 +1122,15 @@ function Anchors:ApplyAlpha(name, alpha)
     runtime.restoreAlpha = alpha
     if runtime.visHidden then return end
     runtime.frame:SetAlpha(alpha)
+    if ns.RefreshHUDActions then ns.RefreshHUDActions() end
 end
 
 function Anchors:SetAnchorVisible(name, show)
     local runtime = registry[name]
     if not runtime or not runtime.frame then return end
     local f = runtime.frame
+    if not show and runtime.visHidden and f:GetAlpha() == 0 then return end
+    if show and runtime.visHidden == false and f:GetAlpha() == runtime.restoreAlpha then return end
     if show then
         runtime.visHidden = false
         local a = runtime.restoreAlpha
@@ -1151,6 +1158,7 @@ function Anchors:SetAnchorVisible(name, show)
         f:EnableMouse(false)
         _tracePush(name, "VIS_HIDE", {})
     end
+    if ns.RefreshHUDActions then ns.RefreshHUDActions() end
 end
 
 local function getSnapSettings()
@@ -1608,6 +1616,10 @@ ns:RegisterEvent("PLAYER_REGEN_ENABLED", function()
     end
 end)
 
+ns:RegisterEvent("PLAYER_REGEN_ENABLED", function()
+    if Anchors._pendingApplyProfile then Anchors:ApplyProfile() end
+end)
+
 ns:RegisterEvent("PLAYER_ENTERING_WORLD", function(event, isInitialLogin, isReloadingUi)
     if not ns.savedVarsReady then return end
     if isInitialLogin or isReloadingUi then
@@ -1633,11 +1645,13 @@ ns:RegisterEvent("PLAYER_ENTERING_WORLD", function(event, isInitialLogin, isRelo
                     liveX or 0, liveY or 0)
             end
         end
-        if type(entry) == "table"
+        -- Attached anchors are pinned to their target, not to their saved point.
+        if type(entry) == "table" and not entry.attachTo
            and type(entry.point) == "string"
            and isFiniteNumber(entry.x) and isFiniteNumber(entry.y) then
+            local width = not matchesEssentialWidth(name) and entry.width or f:GetWidth() or 0
             local expX, expY = originToSetPoint(entry.point, entry.x, entry.y,
-                entry.width or (f:GetWidth() or 0), entry.height or (f:GetHeight() or 0), name)
+                width, entry.height or (f:GetHeight() or 0), name)
             local px = math_floor((liveX or 0) + 0.5)
             local py = math_floor((liveY or 0) + 0.5)
             if livePoint ~= entry.point or px ~= math_floor(expX + 0.5) or py ~= math_floor(expY + 0.5) then
