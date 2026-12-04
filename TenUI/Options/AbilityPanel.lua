@@ -40,7 +40,7 @@ local function buildAbilityPage(sc)
         if ok and n then spellName = n .. " (" .. tostring(spellID) .. ")" end
     end
 
-    local header = ns.Options:BuildCooldownHeader("ability", "cdmbars", spellID and 88 or 27)
+    local header = ns.Options:BuildCooldownHeader("ability", "cdmbars", spellID and (28 + C.Theme.spacing.previewH) or 27)
     children[#children + 1] = C.CreateSection(sc, "Cooldown Settings: " .. spellName)
 
     if not spellID then
@@ -95,14 +95,14 @@ local function buildAbilityPage(sc)
     )
 
     local previewRow = CreateFrame("Frame", nil, header)
-    previewRow:SetHeight(60)
+    previewRow:SetHeight(C.Theme.spacing.previewH)
     previewRow:SetPoint("TOPLEFT", header, "TOPLEFT", 12, -27)
     previewRow:SetPoint("TOPRIGHT", header, "TOPRIGHT", -12, -27)
-    C.SkinPanel(previewRow)
+    C.SkinPreview(previewRow)
 
     local previewHolder = CreateFrame("Frame", nil, previewRow)
     previewHolder:SetSize(40, 40)
-    previewHolder:SetPoint("LEFT", previewRow, "LEFT", 10, 0)
+    previewHolder:SetPoint("CENTER", previewRow)
 
     local previewTex
     if C_Spell and C_Spell.GetSpellTexture then
@@ -116,10 +116,6 @@ local function buildAbilityPage(sc)
 
     local previewCDText = previewHolder:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     previewCDText:SetTextColor(1, 1, 1, 1)
-
-    local previewHint = C.Text(previewRow, C.Fonts.small, Theme.color.textDim,
-        spellName)
-    previewHint:SetPoint("LEFT", previewHolder, "RIGHT", 12, 0)
 
     local function restylePreviewImpl()
         local ap = getAbilityProfile(spellID)

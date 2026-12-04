@@ -111,10 +111,13 @@ function TrackedAuras:SetStackGlow(state, settings, button)
     end
 end
 
-local function makeRegions(button, isBar)
+local function makeRegions(button, isBar, clipArt)
     local regions = {}
     local textParent = button
-    regions.icon = button:CreateTexture(nil, "ARTWORK")
+    if clipArt then regions.artClip = ns.Widgets.Icon.CreateArtClip(button) end
+    local art = regions.artClip or button
+    regions.icon = art:CreateTexture(nil, "ARTWORK")
+    if clipArt then ns.Pixel.ConfigureTexture(regions.icon) end
     regions.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     if isBar then
         local bar = CreateFrame("StatusBar", nil, button)
@@ -125,9 +128,9 @@ local function makeRegions(button, isBar)
         regions.name:SetJustifyH("LEFT")
         regions.timer = bar:CreateFontString(nil, "OVERLAY")
     else
-        regions.icon:SetAllPoints(button)
-        local cooldown = CreateFrame("Cooldown", nil, button, "CooldownFrameTemplate")
-        cooldown:SetAllPoints(button)
+        regions.icon:SetAllPoints(art)
+        local cooldown = CreateFrame("Cooldown", nil, art, "CooldownFrameTemplate")
+        cooldown:SetAllPoints(art)
         cooldown:SetReverse(true)
         cooldown:SetDrawBling(false)
         cooldown:SetHideCountdownNumbers(true)
@@ -405,7 +408,9 @@ local function applyStyle(button, regions, config, restyle)
     end
     local custom, activeAnimation = applyCustomGlow(button, regions, config, "activeAura",
         style.activeBorder and style.activeGlowStyle, style.activeBorder)
-    regions.border = applyBorder(button, regions.border, (not custom and style.activeBorder) or style.border)
+    local borderColor = (not custom and style.activeBorder) or style.border
+    if regions.artClip then ns.Widgets.Icon.FitArtClip(regions.artClip, button, borderColor) end
+    regions.border = applyBorder(regions.artClip and regions.effects or button, regions.border, borderColor)
     local bar = regions.bar
     if bar then
         regions.icon:ClearAllPoints()
@@ -573,7 +578,7 @@ local function createGroup(frame, key, unit, group)
                 button:SetMouseMotionEnabled(false)
                 return
             end
-            local regions = makeRegions(button, config.isBar)
+            local regions = makeRegions(button, config.isBar, not config.isBar)
             if not config.isBar then
                 regions.hiddenGlowTimer = CreateFrame("StatusBar", nil, button)
                 regions.hiddenGlowTimer:SetAlpha(0)

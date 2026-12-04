@@ -125,13 +125,7 @@ local function buildReminderPreview(sc, header, rows, isClass)
     local panel = CreateFrame("Frame", nil, header)
     panel:SetPoint("TOPLEFT", header, "TOPLEFT", 12, -30)
     panel:SetPoint("TOPRIGHT", header, "TOPRIGHT", -12, -30)
-    C.SkinPanel(panel)
-
-    local title = C.Text(panel, C.Fonts.small, C.Theme.color.textDim,
-        isClass and "Preview for your class and spec" or "Stealth and Burning Rush preview")
-    title:SetPoint("TOPLEFT", panel, "TOPLEFT", 10, -9)
-    local empty = C.Text(panel, C.Fonts.small, C.Theme.color.textDim, "No enabled reminders for this class and spec.")
-    empty:SetPoint("CENTER", panel, "CENTER", 0, -7)
+    C.SkinPreview(panel)
 
     local function openSetting(key)
         local row = rows[key]
@@ -153,7 +147,7 @@ local function buildReminderPreview(sc, header, rows, isClass)
         local buttons = {}
         render = function(o)
             local entries = module:GetOptionsPreview(o)
-            local size = o.iconSize or module.DEFAULTS.iconSize
+            local size = math.min(o.iconSize or module.DEFAULTS.iconSize, panel:GetHeight() - 24)
             for i, entry in ipairs(entries) do
                 local button = buttons[i]
                 if not button then
@@ -169,28 +163,22 @@ local function buildReminderPreview(sc, header, rows, isClass)
                             GameTooltip:Show()
                         end,
                     })
-                    button.name = C.Text(button, C.Fonts.small, C.Theme.color.text, entry.label)
-                    button.name:SetPoint("TOP", button, "BOTTOM", 0, -2)
                     buttons[i] = button
                 end
                 button.previewEntry = entry
                 button.iconTex:SetTexture(entry.texture)
                 button.iconTex:SetDesaturated(not entry.enabled)
                 button.iconTex:SetAlpha(entry.enabled and 1 or 0.45)
-                button.name:SetAlpha(entry.enabled and 1 or 0.65)
                 button:SetSize(size, size)
                 button:ClearAllPoints()
                 button:SetPoint("CENTER", panel, "CENTER", (i - 2) * (math.max(size, 80) + 8), 0)
             end
-            return size + 15
         end
     end
 
     local getOptions = isClass and getCR or getST
     local function refresh()
-        local height = render(getOptions())
-        empty:SetShown(height == 0)
-        panel:SetHeight(math.max(32, height) + 32)
+        render(getOptions())
         ns.Options:GetPinnedHeader("qolReminders", 32 + panel:GetHeight())
     end
     panel:SetScript("OnShow", function()

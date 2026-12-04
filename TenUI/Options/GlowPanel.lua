@@ -170,8 +170,8 @@ local function buildGlowPage(sc)
     end
 
     local previewRow = CreateFrame("Frame", nil, sc)
-    previewRow:SetHeight(60)
-    C.SkinPanel(previewRow)
+    previewRow:SetHeight(C.Theme.spacing.previewH)
+    C.SkinPreview(previewRow)
     children[#children + 1] = previewRow
 
     local sampleIcon = CreateFrame("Frame", nil, previewRow)

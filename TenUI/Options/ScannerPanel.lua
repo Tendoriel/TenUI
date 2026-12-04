@@ -850,7 +850,7 @@ local function buildScannerPage(sc)
             refreshCooldownPreview()
             rebuildCandidateGrid()
         end,
-    }, "Add an entry from Candidates to preview it here.") or nil
+    }) or nil
     refreshCooldownPreview()
     if currentRowKey() and canPreview then
         local layout = C.CreateCompactButton(header, "Group Layout", function()
@@ -917,10 +917,14 @@ local function buildScannerPage(sc)
     _addingToLabel = addingLabel
     children[#children + 1] = addingLabel
 
+    local tabRow = CreateFrame("Frame", nil, header)
+    tabRow:SetPoint("TOPLEFT", header, "TOPLEFT", 12, -28)
+    tabRow:SetPoint("TOPRIGHT", header, "TOPRIGHT", -12, -28)
+    tabRow:SetHeight(Theme.spacing.controlH)
     local peers, prevTab = {}
     for i, cont in ipairs(CONTAINERS) do
         local capturedKey = cont.key
-        local tb = C.CreateTabButton(header, cont.label, function()
+        local tb = C.CreateTabButton(tabRow, cont.label, function()
             selectTab(capturedKey)
             rebuildCandidateGrid()
             refreshCooldownPreview()
@@ -931,14 +935,20 @@ local function buildScannerPage(sc)
         if prevTab then
             tb:SetPoint("LEFT", prevTab, "RIGHT", 2, 0)
         else
-            tb:SetPoint("TOPLEFT", header, "TOPLEFT", 12, -28)
+            tb:SetPoint("TOPLEFT", tabRow)
         end
         prevTab = tb
         tb:SetSelected(cont.key == _selectedContainer)
         _tabBgMap[cont.key] = tb
         peers[#peers+1] = tb
     end
-    C.SizePeers(peers, nil, 114)
+    local function fitTabs()
+        local width = (tabRow:GetWidth() - 2 * (#peers - 1)) / #peers
+        if width <= 0 then return end
+        for _, button in ipairs(peers) do button:SetSize(width, Theme.spacing.controlH) end
+    end
+    tabRow:SetScript("OnSizeChanged", fitTabs)
+    fitTabs()
 
     if _selectedContainer == "Custom" then
         children[#children + 1] = C.CreateSubSection(sc, "Custom Bars (cooldown tracking)")

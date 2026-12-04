@@ -69,9 +69,7 @@ end
 
 local PREVIEW_FILL_PCT   = 65
 local PREVIEW_ANIM_PERIOD = 7
-local PREVIEW_TOP_PAD    = 36
-local PREVIEW_BOTTOM_PAD = 10
-local PREVIEW_SEC_GAP_H  = 20
+local PREVIEW_TOP_PAD    = 24
 
 local VALID_PREVIEW_ANCHORS = {
     CENTER = true, TOP = true, BOTTOM = true, LEFT = true, RIGHT = true,
@@ -181,11 +179,7 @@ local function buildEmbeddedPreview(block)
     end
 
     local UI = ns.UI
-    UI.SkinPanel(block)
-
-    local caption = UI.Text(block, UI.Fonts.small, UI.Theme.color.textDim,
-        "Preview -- updates live as you change settings below")
-    caption:SetPoint("TOPLEFT", block, "TOPLEFT", 8, -6)
+    UI.SkinPreview(block)
 
     local PREVIEW_DEFAULT_W = 240
     local PREVIEW_MAX_BAR_H = 24
@@ -610,9 +604,7 @@ local function buildEmbeddedPreview(block)
         layoutLines()
     end)
 
-    local blockH = PREVIEW_TOP_PAD + PREVIEW_MAX_BAR_H + PREVIEW_BOTTOM_PAD
-    if secHolder then blockH = blockH + PREVIEW_SEC_GAP_H end
-    block:SetHeight(blockH)
+    block:SetHeight(UI.Theme.spacing.previewH)
     restyle()
     _previewRefresh = restyle
 end
@@ -622,7 +614,7 @@ local function buildResourcesPage(sc)
     if not C then return end
     local children, starts = {}, {}
 
-    local PREVIEW_EST_H = PREVIEW_TOP_PAD + 24 + PREVIEW_SEC_GAP_H + PREVIEW_BOTTOM_PAD
+    local PREVIEW_EST_H = C.Theme.spacing.previewH
     ns.Options:ClearPinnedHeader("resources")
     local pinned = ns.Options:GetPinnedHeader("resources", PREVIEW_EST_H)
     local previewParent = pinned or sc

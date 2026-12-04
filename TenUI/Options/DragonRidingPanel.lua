@@ -41,7 +41,7 @@ local function setSub(key, field, v)
     c[key][field] = v
 end
 
-local PREVIEW_H = 72
+local PREVIEW_H = ns.UI.Theme.spacing.previewH
 local _preview
 
 local function refreshPreview()
@@ -66,7 +66,7 @@ local function buildPreview()
     local block = CreateFrame("Frame", nil, pinned)
     block:SetPoint("TOPLEFT", pinned, "TOPLEFT", 12, 0)
     block:SetPoint("BOTTOMRIGHT", pinned, "BOTTOMRIGHT", -12, 0)
-    ns.UI.SkinPanel(block)
+    ns.UI.SkinPreview(block)
     local ok, view = pcall(ns.DragonRiding.CreatePreview, ns.DragonRiding, block)
     if not ok then
         block:Hide()

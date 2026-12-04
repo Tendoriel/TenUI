@@ -51,7 +51,7 @@ end
 
 local PREVIEW_REGION_H  = 40
 local PREVIEW_STRIP_H   = 12
-local PREVIEW_BLOCK_H   = 6 + 28 + PREVIEW_REGION_H + 4 + PREVIEW_STRIP_H + 8
+local PREVIEW_BLOCK_H   = ns.UI.Theme.spacing.previewH
 
 local PREVIEW_STAGE_FRACS    = { 0.22, 0.47, 0.72 }
 local PREVIEW_TINT_STEP      = 0.18
@@ -109,7 +109,7 @@ local function buildEmbeddedPreview(block)
     end
 
     local UI = ns.UI
-    UI.SkinPanel(block)
+    UI.SkinPreview(block)
 
     local holder = CreateFrame("Frame", nil, block)
     holder:SetHeight(PREVIEW_REGION_H)

@@ -3844,6 +3844,7 @@ function IconDisplay:GetIconSlot(i)
     local o = self:Opts()
     local vb = getTrackedIconVisuals()
     w = ns.Widgets.Icon:New(container, {
+        clipArt         = true,
         border          = not (vb and vb.showBorder == false),
         borderColor     = (vb and type(vb.borderColor) == "table") and vb.borderColor or nil,
         cooldown        = true,

@@ -329,7 +329,7 @@ local function createFrame()
         f.TitleBg:SetHeight(30)
     end
     local title = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    title:SetPoint("TOPLEFT", f.TitleBg or f, "TOPLEFT", 6, -4)
+    title:SetPoint("TOPLEFT", f.TitleBg or f, "TOPLEFT", 10, -8)
     title:SetText("TenUI Debug Log")
     f.title = title
 
@@ -365,6 +365,7 @@ local function createFrame()
     local scroll = CreateFrame("ScrollFrame", "TenUIDebugScroll", f, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -46)
     scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -30, 30)
+    ns.UI.Scrim(scroll, .62)
     f.scroll = scroll
 
     local edit = CreateFrame("EditBox", nil, scroll)

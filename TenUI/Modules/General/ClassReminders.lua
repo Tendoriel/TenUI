@@ -697,7 +697,7 @@ local function buildFrame()
     return f
 end
 
-local function renderSlots(f, entries, o)
+local function renderSlots(f, entries, o, iconsOnly)
     local n = #entries
     if n == 0 then
         f:Hide()
@@ -707,7 +707,7 @@ local function renderSlots(f, entries, o)
     local size    = o.iconSize or DEFAULTS.iconSize
     local fontSz  = o.fontSize or DEFAULTS.fontSize
     local spacing = 6
-    local labelH  = fontSz + 4
+    local labelH  = iconsOnly and 0 or fontSz + 4
     local fontPath = resolveFont()
     local x = 0
     for i = 1, MAX_SLOTS do
@@ -717,7 +717,8 @@ local function renderSlots(f, entries, o)
         if e then
             ns.Pixel.SetFont(slot.label, fontPath, fontSz, "GLOBAL")
             slot.label:SetText(e.label or "")
-            local width = math.max(size, slot.label:GetStringWidth())
+            slot.label:SetShown(not iconsOnly)
+            local width = iconsOnly and size or math.max(size, slot.label:GetStringWidth())
             slot:SetSize(size, size)
             slot:ClearAllPoints()
             slot:SetPoint("TOPLEFT", f, "TOPLEFT", x + (width - size) / 2, 0)
@@ -800,10 +801,11 @@ function ClassReminders:CreateOptionsPreview(parent, openSettings)
     end
     return function(o)
         local entries = previewEntries(o)
-        renderSlots(frame, entries, o)
+        renderSlots(frame, entries, o, true)
         if #entries == 0 then return 0 end
         local width = parent:GetWidth()
-        local scale = width > 26 and math.min(1, (width - 26) / frame:GetWidth()) or 1
+        local scale = math.min(1, math.max(1, width - 26) / frame:GetWidth(),
+            math.max(1, parent:GetHeight() - 28) / frame:GetHeight())
         frame:SetScale(scale)
         return frame:GetHeight() * scale
     end

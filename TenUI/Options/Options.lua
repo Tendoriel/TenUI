@@ -267,6 +267,10 @@ function Options:_BuildWindow()
     contentArea:SetPoint("TOPLEFT",     f, "TOPLEFT",     SIDEBAR_W,  -HEADER_H - 6)
     contentArea:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -4,          FOOTER_H)
     f.contentArea = contentArea
+    -- Darkest behind the labels on the left, lighter toward the controls so the
+    -- figure on the right still shows; the sidebar stays light for the left figure.
+    UI.Scrim(contentArea, .58, .30)
+    UI.Scrim(sidebar, .18, .18)
 
     local footer = UI.CreateFooter(f, "TenUI v" .. tostring(ns.version or "0.1.0") .. "  |  /tenui help for commands", { height = FOOTER_H })
 
@@ -514,14 +518,14 @@ function Options:BuildCooldownHeader(page, selected, height)
     return header
 end
 
-function Options:CreateCooldownStrip(header, offset, callbacks, emptyText)
+function Options:CreateCooldownStrip(header, offset, callbacks)
     local C = ns.UI
     local iconSize, padding = 32, 4
     local stride = iconSize + padding
     local strip = CreateFrame("Frame", nil, header)
     strip:SetPoint("TOPLEFT", header, "TOPLEFT", 12, offset)
     strip:SetPoint("TOPRIGHT", header, "TOPRIGHT", -12, offset)
-    C.SkinPanel(strip)
+    C.SkinPreview(strip)
 
     local buttons, lanes, selected = {}, {}, {}
     local function itemKey(item) return item.key or item.spellID end
@@ -577,19 +581,21 @@ function Options:CreateCooldownStrip(header, offset, callbacks, emptyText)
         currentRows = rows
         local width = strip:GetWidth()
         columns = math.max(1, math.floor(((width > 0 and width or 700) - padding) / stride))
-        local used, top = 0, 0
+        local function laneHeight(items)
+            return math.max(1, math.ceil(#items / columns)) * stride + padding
+        end
+        local contentHeight = 0
+        for _, items in ipairs(rows) do contentHeight = contentHeight + laneHeight(items) end
+        local height = math.max(contentHeight, C.Theme.spacing.previewH)
+        local used, top = 0, math.floor((height - contentHeight) / 2)
         for row, items in ipairs(rows) do
             local lane = lanes[row]
             if not lane then
-                lane = { caption = C.Text(strip, C.Fonts.small, C.Theme.color.textDim) }
+                lane = {}
                 lanes[row] = lane
             end
             lane.top = top
-            lane.bottom = top + math.max(1, math.ceil(#items / columns)) * stride + padding
-            lane.caption:ClearAllPoints()
-            lane.caption:SetPoint("TOPLEFT", strip, "TOPLEFT", 8, -top - 10)
-            lane.caption:SetText(row == 1 and emptyText or "Drag icons here for Row 2")
-            lane.caption:SetShown(#items == 0)
+            lane.bottom = top + laneHeight(items)
             for index, item in ipairs(items) do
                 used = used + 1
                 local button = buttons[used]
@@ -671,11 +677,10 @@ function Options:CreateCooldownStrip(header, offset, callbacks, emptyText)
         end
         for i = used + 1, #buttons do buttons[i]:Hide() end
         for i = #lanes, #rows + 1, -1 do
-            lanes[i].caption:Hide()
             lanes[i] = nil
         end
-        strip:SetHeight(top)
-        callbacks.resize(top - offset + 25)
+        strip:SetHeight(height)
+        callbacks.resize(height - offset + 25)
     end
 end
 

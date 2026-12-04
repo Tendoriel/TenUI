@@ -15,7 +15,7 @@ local FONTS = "Interface\\AddOns\\TenUI\\Media\\Fonts\\"
 local Theme = {
     color = {
         bg          = { 0.020, 0.031, 0.063, 0.96 },
-        bgOverlay   = { 0.023, 0.015, 0.061, 0.52 },
+        bgOverlay   = { 0.023, 0.015, 0.061, 0.60 },
         panel       = { 0.075, 0.055, 0.169, 0.92 },
         panelLight  = { 0.047, 0.063, 0.118, 0.95 },
         input       = { 0.027, 0.020, 0.071, 0.92 },
@@ -39,6 +39,7 @@ local Theme = {
         pad        = 10,
         gap        = 8,
         rowGap     = 6,
+        previewH   = 96,
         controlH   = 24,
         rowW       = 340,
         sectionGap = 14,
@@ -53,8 +54,8 @@ local Theme = {
         minimap  = MEDIA .. "minimap_icon.tga",
     },
     font = {
-        regular  = FONTS .. "IBMPlexMono-Regular.ttf",
-        semibold = FONTS .. "IBMPlexMono-SemiBold.ttf",
+        regular  = FONTS .. "AlegreyaSans-Regular.ttf",
+        semibold = FONTS .. "AlegreyaSans-Bold.ttf",
         fallback = "Fonts\\FRIZQT__.TTF",
     },
 }
@@ -67,16 +68,19 @@ local function makeFontObject(name, path, size, flags)
     if not ok or not fo:GetFont() then
         fo:SetFont(Theme.font.fallback, size, flags or "")
     end
+    -- A soft drop shadow keeps small text legible over the window art.
+    fo:SetShadowOffset(1, -1)
+    fo:SetShadowColor(0, 0, 0, .85)
     return fo
 end
 
 UI.Fonts = {
-    header  = makeFontObject("TenUI_FontHeader",  Theme.font.semibold, 14),
-    title   = makeFontObject("TenUI_FontTitle",   Theme.font.semibold, 12),
-    section = makeFontObject("TenUI_FontSection", Theme.font.semibold, 11),
-    label   = makeFontObject("TenUI_FontLabel",   Theme.font.regular,  12),
-    value   = makeFontObject("TenUI_FontValue",   Theme.font.regular,  11),
-    small   = makeFontObject("TenUI_FontSmall",   Theme.font.regular,  10),
+    header  = makeFontObject("TenUI_FontHeader",  Theme.font.semibold, 17),
+    title   = makeFontObject("TenUI_FontTitle",   Theme.font.semibold, 15),
+    section = makeFontObject("TenUI_FontSection", Theme.font.semibold, 13),
+    label   = makeFontObject("TenUI_FontLabel",   Theme.font.regular,  15),
+    value   = makeFontObject("TenUI_FontValue",   Theme.font.regular,  14),
+    small   = makeFontObject("TenUI_FontSmall",   Theme.font.regular,  13),
 }
 
 local BARFX = "Interface\\AddOns\\TenUI\\Media\\BarFX\\"
@@ -193,6 +197,14 @@ function UI.SkinPanel(frame, opts)
     return { bg = bg, border = border }
 end
 
+function UI.SkinPreview(frame)
+    UI.SkinPanel(frame, { color = { .045, .032, .10, .62 } })
+    frame:SetHeight(Theme.spacing.previewH)
+end
+
+-- Only the upper 1024 x 728 texels contain artwork; the TGA canvas is 1024².
+local ART_HEIGHT = 728 / 1024
+
 local function windowTrim(frame)
     -- Draw outside the content rectangle. The rails stretch while the mitres
     -- and keystones retain their proportions at every options-window scale.
@@ -237,35 +249,33 @@ function UI.SkinWindow(frame, opts)
     local backing = frame:CreateTexture(nil, "BACKGROUND", nil, -8)
     backing:SetColorTexture(.042, .031, .072, 1)
     backing:SetAllPoints(bounds)
-    -- Preserve the faces at the source image's 2:1 aspect. The star field
-    -- between them absorbs the difference between the image and window widths.
-    local function artSlice(u1, u2)
-        local texture = frame:CreateTexture(nil, "BACKGROUND", nil, -7)
-        texture:SetTexture(Theme.texture.nebula)
-        texture:SetTexCoord(u1, u2, 0, 1)
-        texture:SetVertexColor(1, 1, 1, opts.nebulaAlpha or 1)
-        return texture
-    end
-    local side = .25
-    local left, nebula, right = artSlice(0, side), artSlice(side, 1-side), artSlice(1-side, 1)
-    left:SetPoint("TOPLEFT", bounds)
-    left:SetPoint("BOTTOMLEFT", bounds)
-    right:SetPoint("TOPRIGHT", bounds)
-    right:SetPoint("BOTTOMRIGHT", bounds)
-    nebula:SetPoint("TOPLEFT", left, "TOPRIGHT")
-    nebula:SetPoint("BOTTOMRIGHT", right, "BOTTOMLEFT")
+    local artwork = frame:CreateTexture(nil, "BACKGROUND", nil, -7)
+    artwork:SetTexture(Theme.texture.nebula)
+    artwork:SetAllPoints(bounds)
+    artwork:SetVertexColor(1, 1, 1, opts.nebulaAlpha or 1)
     local function fitArtwork()
-        local width = math.min(bounds:GetHeight() * 2 * side, bounds:GetWidth() * .40)
-        left:SetWidth(width)
-        right:SetWidth(width)
+        local w, h = bounds:GetSize()
+        if w <= 0 or h <= 0 then return end
+        local u = math.min(1, w / h * ART_HEIGHT)
+        local v = math.min(ART_HEIGHT, h / w)
+        artwork:SetTexCoord((1-u)/2, (1+u)/2, (ART_HEIGHT-v)/2, (ART_HEIGHT+v)/2)
     end
     bounds:HookScript("OnSizeChanged", fitArtwork)
     fitArtwork()
-    local overlay = frame:CreateTexture(nil, "BACKGROUND", nil, -6)
+    local overlay = frame:CreateTexture(nil, "BACKGROUND", nil, -5)
     overlay:SetColorTexture(unpack(Theme.color.bgOverlay))
     overlay:SetAllPoints(bounds)
     local border = UI.Border(frame, Theme.color.line, "OVERLAY")
-    return { nebula=nebula, overlay=overlay, backing=backing, bounds=bounds, border=border }
+    return { nebula=artwork, overlay=overlay, backing=backing, bounds=bounds, border=border }
+end
+
+-- Darkens a region over the window art for legibility, fading from left to right alpha.
+function UI.Scrim(region, left, right)
+    local t = region:CreateTexture(nil, "BACKGROUND", nil, -8)
+    t:SetAllPoints(region)
+    t:SetColorTexture(1, 1, 1, 1)
+    t:SetGradient("HORIZONTAL", CreateColor(.016, .012, .043, left), CreateColor(.016, .012, .043, right or left))
+    return t
 end
 
 local function makeCrossIcon(btn, size, color)
@@ -376,9 +386,10 @@ function UI.CreateHeader(parent, opts)
     local divider = h:CreateTexture(nil, "OVERLAY")
     divider:SetColorTexture(.36, .32, .55, .85)
     divider:SetHeight(1)
+    -- The eclipse orb sits on the stem of the art's top ornament, under its diamond.
     local clasp = h:CreateTexture(nil, "OVERLAY", nil, 1)
-    clasp:SetTexture(MEDIA .. "header_eye_clasp.tga")
-    clasp:SetSize(68, 17)
+    clasp:SetTexture(MEDIA .. "divider_clash_eclipse.tga")
+    clasp:SetSize(512, 32)
     clasp:SetPoint("CENTER", divider, "CENTER")
     divider:SetPoint("BOTTOMLEFT", h, "BOTTOMLEFT", 0, -4)
     divider:SetPoint("BOTTOMRIGHT", h, "BOTTOMRIGHT", 0, -4)

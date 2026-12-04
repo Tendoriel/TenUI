@@ -900,7 +900,7 @@ function UI.ResolveFontPath(key)
     if type(key) == "string" and (key:find("\\", 1, true) or key:find("/", 1, true)) then
         return key
     end
-    if key == "plexmono" then return Theme.font.regular end
+    if key == "plexmono" then return [[Interface\AddOns\TenUI\Media\Fonts\IBMPlexMono-Regular.ttf]] end
     local LSM = LibStub and LibStub("LibSharedMedia-3.0", true) or nil
     if LSM then
         local lsmName = LEGACY_KEY_TO_LSM[key] or key

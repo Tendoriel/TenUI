@@ -407,7 +407,7 @@ local function buildAuraPage(sc)
                 rebuildAuraList()
             end
         end,
-    }, "No enabled auras in this group.")
+    })
     local layout = C.CreateCompactButton(header, "Group Layout", function()
         ns.Options:OpenLayoutForAnchor(containerKey)
     end, 110)
@@ -605,7 +605,7 @@ local function buildAuraSettingsPage(sc)
         if ok and n then spellName = n .. " (" .. tostring(spellID) .. ")" end
     end
 
-    local header = ns.Options:BuildCooldownHeader("aura_settings", _currentAuraContainer, spellID and 82 or 27)
+    local header = ns.Options:BuildCooldownHeader("aura_settings", _currentAuraContainer, spellID and (28 + C.Theme.spacing.previewH) or 27)
     children[#children + 1] = C.CreateSection(sc, "Aura Settings: " .. spellName)
 
     if not spellID then
@@ -885,10 +885,10 @@ local function buildAuraSettingsPage(sc)
     addGlowColor("Expiring aura glow color", "lowTimeGlow", { 1, 0.45, 0.15, 1 })
 
     local preview = CreateFrame("Frame", nil, header)
-    preview:SetHeight(54)
+    preview:SetHeight(C.Theme.spacing.previewH)
     preview:SetPoint("TOPLEFT", header, "TOPLEFT", 12, -27)
     preview:SetPoint("TOPRIGHT", header, "TOPRIGHT", -12, -27)
-    C.SkinPanel(preview)
+    C.SkinPreview(preview)
 
     local icon = CreateFrame("Frame", nil, preview)
     icon:SetSize(30, 30)
@@ -899,8 +899,6 @@ local function buildAuraSettingsPage(sc)
     texture:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     preview:HookScript("OnHide", function() ns.Glow:ClearAll(icon) end)
 
-    local message = C.Text(preview, C.Fonts.small, C.Theme.color.textDim, "Preview the selected custom glow")
-    message:SetPoint("TOPLEFT", icon, "TOPRIGHT", 12, 3)
     local previous, stackSample
     local previewEffects = {
         { kind = "pandemic", label = "Pandemic" },
@@ -920,28 +918,26 @@ local function buildAuraSettingsPage(sc)
             if stackSample then ns.TrackedAuras:SetStackGlow(stackSample, nil) end
             if effect.kind == "maxStacks" then
                 if not glow:IsGloballyEnabled() then
-                    message:SetText("Enable Glow Effects to preview this style")
+                    UIErrorsFrame:AddMessage("Enable Glow Effects to preview this style.")
                     return
                 end
                 stackSample = stackSample or ns.TrackedAuras:CreateStackGlow(icon)
                 ns.TrackedAuras:SetStackGlow(stackSample, settings or {})
-                message:SetText(("Preview at %d stacks"):format(stackSample.threshold))
                 return
             end
             local style = settings and settings.style
             if effect.kind == "lowTimeGlow" then style = style or "solid" end
             if not glow:GetStyleRenderer(style) then
-                message:SetText("Select a custom glow style to preview it")
+                UIErrorsFrame:AddMessage("Select a custom glow style to preview it.")
                 return
             end
             if not glow:IsGloballyEnabled() then
-                message:SetText("Enable Glow Effects to preview this style")
+                UIErrorsFrame:AddMessage("Enable Glow Effects to preview this style.")
                 return
             end
             local r, g, b, a = glowColors[effect.kind]()
             local intent = effect.kind == "gain" and "proc"
                 or effect.kind == "lowTimeGlow" and "activeAura" or effect.kind
-            message:SetText(glow:GetStyleLabel(style))
             glow:Preview(icon, intent, {
                 style = style, colorR = r, colorG = g, colorB = b, colorA = a,
                 previewAura = true,
@@ -950,7 +946,7 @@ local function buildAuraSettingsPage(sc)
         if previous then
             button:SetPoint("LEFT", previous, "RIGHT", 4, 0)
         else
-            button:SetPoint("TOPLEFT", message, "BOTTOMLEFT", 0, -2)
+            button:SetPoint("LEFT", icon, "RIGHT", 12, 0)
         end
         previous = button
     end

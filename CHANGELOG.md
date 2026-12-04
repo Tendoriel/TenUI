@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.7.1] - 2026-12-04
+
+For WoW Retail Midnight 12.1.7 (Interface 120107).
+
+- Reworked the Midnight settings artwork with a solar orb between Xal’atath and Alleria. The window scales the illustration evenly and adds a dark overlay behind controls.
+- Updated the settings typography to Alegreya Sans with distinct heading and label weights. Existing HUD font selections are preserved.
+- Standardized preview panels and removed explanatory captions. Reminder names remain available on hover. Cooldown previews expand when extra rows are needed for drag and drop.
+- The six Cooldowns category tabs now share the available width and align with the right edge of Group Layout.
+- Fixed Tracked Icons artwork bleeding below the border at short icon heights. The icon image follows the rectangular bounds while stack counts and glow effects keep their own placement.
+
 ## [0.7.0] - 2026-12-03
 
 For WoW Retail Midnight 12.1.7 (Interface 120107).
@@ -34,8 +44,10 @@ For WoW Retail Midnight 12.1.7 (Interface 120107).
 - Multi-line help text no longer cuts off its second line. Glow Max Stacks style and color now share one row like Proc and Ready, and the Glow help text names the right Cooldown Manager tabs. Hovering a dropdown whose value is cut off shows the full value.
 - The Skyriding description now sits under its heading, and the Test on HUD button sits after the visibility checkboxes and explains why it can't run in combat or when the HUD is disabled. Group Layout buttons line up with the Cooldown Manager and Scanner tabs. The Information module list is no longer indented.
 - An open dropdown no longer captures movement and keybinds in combat. It closes when combat starts or the options window hides.
-- The Midnight illustration fills the settings window from edge to edge. Both portraits keep their proportions behind the navigation, header and footer. The window scale control moved to the footer, which leaves the header clasp clear. Tabs, previews and section headers share one left and right edge on every page.
-- Updated the header logo and minimap icon to match the Astral Crest concept. The header clasp retains its shape and the footer controls sit inside the frame. A separate square icon is available for CurseForge.
+- The Midnight illustration fills the settings window at one scale, no longer stretched. Each figure is drawn from its own window edge and the top ornament stays at the centre. The star field between them is joined by soft seams. The window scale control moved to the footer, which leaves the header centre clear. Tabs, previews and section headers share one left and right edge on every page.
+- Text over the illustration is easier to read. The content area darkens behind labels and fades lighter toward the controls. The navigation and the debug log get a light shade, and all addon text has a soft shadow.
+- The eclipse divider is back at the centre of the header line, its orb on the stem of the illustration's top ornament. The debug window title no longer sits under the corner ornament.
+- Updated the header logo and minimap icon to match the Astral Crest concept. The footer controls sit inside the frame. A separate square icon is available for CurseForge.
 - Help text has more line spacing, the second profile name field explains that it is for copying or renaming, and empty aura and candidate lists line up with their rows.
 - Skyriding preview on the ground shows a sample speed on both sides of the Thrill threshold.
 - The Dragon Riding page has a pinned live preview of the Skyriding HUD that follows every setting there. It shows speed crossing the Thrill marker, refilling charges and the Whirling Surge countdown.

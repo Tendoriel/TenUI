@@ -64,6 +64,23 @@ function Icon.ApplyCropTexCoord(tex, w, h, zoom)
     pcall(tex.SetTexCoord, tex, l, r, t, b)
 end
 
+-- Only clip the artwork. Counts and configured glow effects may extend beyond the button.
+function Icon.CreateArtClip(frame)
+    local clip = CreateFrame("Frame", nil, frame)
+    clip:SetAllPoints(frame)
+    clip:SetFrameLevel(frame:GetFrameLevel())
+    clip:SetClipsChildren(true)
+    clip:EnableMouse(false)
+    return clip
+end
+
+function Icon.FitArtClip(clip, frame, bordered)
+    local inset = bordered and ns.Pixel.Size(frame, 1) or 0
+    clip:ClearAllPoints()
+    clip:SetPoint("TOPLEFT", frame, "TOPLEFT", inset, -inset)
+    clip:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -inset, inset)
+end
+
 function Icon:New(parent, opts)
     opts = opts or {}
     local resolveMedia = Widgets.resolveMedia
@@ -76,8 +93,15 @@ function Icon:New(parent, opts)
     f:EnableMouse(false)
     f:SetAllPoints(parent)
 
-    local icon = f:CreateTexture(nil, "ARTWORK")
-    icon:SetAllPoints(f)
+    local art = f
+    if opts.clipArt then
+        art = Icon.CreateArtClip(f)
+        self_.artClip = art
+        Icon.FitArtClip(art, f, opts.border ~= false)
+    end
+    local icon = art:CreateTexture(nil, "ARTWORK")
+    icon:SetAllPoints(art)
+    if opts.clipArt then ns.Pixel.ConfigureTexture(icon) end
     if opts.zoomIcon ~= false then
         icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
         f:SetScript("OnSizeChanged", function(_, w, h)
@@ -446,6 +470,7 @@ end
 
 function Icon:SetBorder(enabled, color)
     self.borderEnabled, self.borderColor = enabled, color
+    if self.artClip then Icon.FitArtClip(self.artClip, self.frame, enabled and not self.masqueGroup) end
     if enabled and not self.masqueGroup then
         if not self.frame.border then
             self.frame.border = makeBorder(self.frame, color or { 0, 0, 0, 1 })

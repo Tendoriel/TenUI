@@ -5,6 +5,7 @@ GetTime = os.clock
 date = os.date
 InCombatLockdown = function() return false end
 issecretvalue = function() return false end
+unpack = unpack or table.unpack
 wipe = function(t) for k in pairs(t) do t[k] = nil end end
 local slots = {{1,20577}, {1,8000,8001}, {2,8002}, {1,9000}, {1,10000}}
 local lines = {
