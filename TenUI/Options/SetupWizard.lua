@@ -7,10 +7,7 @@ ns.SetupWizard = Wizard
 
 local W, H, RAIL_W = 820, 540, 200
 local CONTENT_W = W - RAIL_W - 56
-local titleFont = CreateFont("TenUI_FontWizardTitle")
-titleFont:SetFont(UI.Theme.font.semibold, 22, "")
-titleFont:SetShadowOffset(1, -1)
-titleFont:SetShadowColor(0, 0, 0, .85)
+local titleFont = UI.MakeFont("TenUI_FontWizardTitle", UI.Theme.font.semibold, 22)
 
 local ROLE = {
     DAMAGER = { label = "Damage", main = 5, utility = 2, icons = 3, bars = 1, glow = "pandemic",

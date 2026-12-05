@@ -57,7 +57,7 @@ local function button(_, title, fn)
     return w
 end
 ns.UI = {Theme={font={},color={textFaint={},textBright={},textDim={},accent={},text={},lineSoft={},violet={},selected={},input={},lineFaint={}},texture={}},
-    Fonts={}, SkinWindow=noop, Scrim=noop, Rect=widget, Text=widget, Border=function() return {SetColor=noop} end,
+    Fonts={}, MakeFont=widget, SkinWindow=noop, Scrim=noop, Rect=widget, Text=widget, Border=function() return {SetColor=noop} end,
     CreateCompactButton=button, CreatePrimaryButton=button, CreateCloseButton=widget,
     CreateCheckBox=function(_, title, get, set) local w=widget(); w.get, w.set, w.Refresh = get, set, noop; buttons[title]=w; return w end,
     CreateDropdownLikeList=function(_, _, values, get, set) dropdown = widget(); dropdown.btn = widget(); dropdown.label = widget(); dropdown.values, dropdown.get, dropdown.set = values, get, set; dropdown.Refresh = noop; return dropdown end}

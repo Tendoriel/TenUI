@@ -63,16 +63,30 @@ local Theme = {
 
 UI.Theme = Theme
 
-local function makeFontObject(name, path, size, flags)
-    local fo = _G[name] or CreateFont(name)
+local fontSpecs = {}
+
+local function applyFont(fo, path, size, flags)
     local ok = pcall(fo.SetFont, fo, path, size, flags or "")
     if not ok or not fo:GetFont() then
         fo:SetFont(Theme.font.fallback, size, flags or "")
     end
+end
+
+local function makeFontObject(name, path, size, flags)
+    local fo = _G[name] or CreateFont(name)
+    applyFont(fo, path, size, flags)
+    fontSpecs[#fontSpecs + 1] = { fo, path, size, flags }
     -- A soft drop shadow keeps small text legible over the window art.
     fo:SetShadowOffset(1, -1)
     fo:SetShadowColor(0, 0, 0, .85)
     return fo
+end
+UI.MakeFont = makeFontObject
+
+-- Font replacers (e.g. NaowhUI) rewrite every named font object, ours included;
+-- restore TenUI's faces whenever one of its windows opens.
+function UI.ReapplyFonts()
+    for _, s in ipairs(fontSpecs) do applyFont(s[1], s[2], s[3], s[4]) end
 end
 
 UI.Fonts = {
@@ -245,6 +259,7 @@ end
 
 function UI.SkinWindow(frame, opts)
     opts = opts or {}
+    frame:HookScript("OnShow", UI.ReapplyFonts)
     local bounds = opts.corners == false and frame or windowTrim(frame)
     -- Art and backing share the outermost rail's anchors, including fractional
     -- UI scales. No screen pixels can show through the bevel or the mitres.
