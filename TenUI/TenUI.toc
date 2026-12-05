@@ -72,6 +72,7 @@ Options\ResourcesPanel.lua
 Options\CastBarPanel.lua
 Options\DragonRidingPanel.lua
 Options\InformationPanel.lua
+Options\SpecPresets.lua
 Options\SetupWizard.lua
 
 Modules\General\Drag.lua

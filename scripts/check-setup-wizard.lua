@@ -49,7 +49,7 @@ C_Spell = { GetSpellName = function(id) return "Spell " .. id end }
 local spec = {266, "Demonology", "", 1, "DAMAGER"}
 C_SpecializationInfo = { GetSpecialization = function() return 1 end, GetSpecializationInfo = function() return unpack(spec) end }
 local profile = {auras = {["cdm:8"] = {enabled=false}}}
-local rows = {EssentialCooldowns={displayed={}}, UtilityCooldowns={displayed={},rows2={displayed={{type="spell",id=12}}}}}
+local rows = {EssentialCooldowns={displayed={}}, DefensiveCooldowns={displayed={}}, UtilityCooldowns={displayed={},rows2={displayed={{type="spell",id=12}}}}}
 local ns = {savedVarsReady=true, charDb={}, db={setupDone=true}, PLAYER_COMMANDS={}}
 local function button(_, title, fn)
     local w=widget()
@@ -59,6 +59,7 @@ end
 ns.UI = {Theme={font={},color={textFaint={},textBright={},textDim={},accent={},text={},lineSoft={},violet={},selected={},input={},lineFaint={}},texture={}},
     Fonts={}, SkinWindow=noop, Scrim=noop, Rect=widget, Text=widget, Border=function() return {SetColor=noop} end,
     CreateCompactButton=button, CreatePrimaryButton=button, CreateCloseButton=widget,
+    CreateCheckBox=function(_, title, get, set) local w=widget(); w.get, w.set, w.Refresh = get, set, noop; buttons[title]=w; return w end,
     CreateDropdownLikeList=function(_, _, values, get, set) dropdown = widget(); dropdown.btn = widget(); dropdown.label = widget(); dropdown.values, dropdown.get, dropdown.set = values, get, set; dropdown.Refresh = noop; return dropdown end}
 function ns:RegisterEvent(k,fn)
     local prior=handlers[k]
@@ -71,18 +72,28 @@ ns.Bars={profileRef={},_currentScopeKey="WARLOCK_2",GetCurrentScopeKey=function(
     GetCurrentRows=function()return rows end,EntryKey=function(e)return e.type..":"..e.id end,
     Scanner={CDM={GetStarterSpells=function(_,key)return {{type="spell",id=key=="EssentialCooldowns" and 11 or 12}} end}},
     AddEntry=function(_,row,e)table.insert(rows[row].displayed,e); return true end}
-ns.Scanner={ScanSpellBook=noop,IsCandidateKnown=function(id)return id==11 or id==12 or id==265187 or id==2565 or id==47536 end,GetCandidates=function()return {{id=265187,isKnown=true},{id=2565,isKnown=true},{id=47536,isKnown=true}} end}
+local primaryOn=true
+ns.IsActiveSpecPrimaryEnabled=function() return primaryOn end
+ns.SetActiveSpecPrimaryEnabled=function(v) primaryOn=v; return true end
+ns.Scanner={ScanSpellBook=noop,IsCandidateKnown=function(id)return id==11 or id==12 or id==265187 or id==104773 or id==2565 or id==47536 end,GetCandidates=function()return {{id=265187,isKnown=true},{id=2565,isKnown=true},{id=47536,isKnown=true}} end}
 ns.Auras={profileRef={},GetAuraGlowSettings=noop,RefreshTrackedAuraCatalog=noop,RequestRefresh=noop,
     GetConfiguredAuraList=function(_,key)
         if key=="TrackedBars" then return {} end
         return {{cooldownID=8,stableEntryID="cdm:8",spellID=8,displayEnabled=false,isKnown=true,label="Hidden"},
             {cooldownID=9,stableEntryID="cdm:9",spellID=9,isKnown=true,label="Ward"},
-            {cooldownID=10,stableEntryID="cdm:10",spellID=10,isKnown=true,label="Proc"}}
+            {cooldownID=10,stableEntryID="cdm:10",spellID=10,linkedSpellIDs={264173},isKnown=true,label="Demonic Core"}}
     end}
 TenUIOptionsFrame=widget()
 local page
 ns.Options={Open=noop, SelectPage=function(_,key)page=key end}
 ns.AuraPanel={OpenList=function(_,key)page=key end}
+assert(loadfile("TenUI/Options/SpecPresets.lua"))("TenUI",ns)
+local presetCount=0
+for id,p in pairs(ns.SpecPresets) do
+    presetCount=presetCount+1
+    for _,k in ipairs({"essential","defensive","utility","buffs"}) do assert(type(p[k])=="table", id.." "..k) end
+end
+assert(presetCount==40)
 assert(loadfile("TenUI/Options/SetupWizard.lua"))("TenUI",ns)
 handlers.PLAYER_ENTERING_WORLD()
 assert(not ns.charDb.setupSeen)
@@ -96,9 +107,12 @@ editBox.text="  good ";buttons["Import layout"].click()
 assert(active==5 and saved==1 and editBox.text=="" and #dropdown.values==2)
 dropdown.set(2);assert(active==2 and saved==2)
 assert(#rows.EssentialCooldowns.displayed==0 and backups==0)
+local hideMana=buttons["Hide the Mana bar: this spec does not spend Mana"]
+assert(hideMana.get()==true)
 buttons["Add to my HUD"].click()
-assert(rows.EssentialCooldowns.displayed[1].id==265187)
-assert(#rows.EssentialCooldowns.displayed==2 and #rows.UtilityCooldowns.displayed==0)
+assert(rows.EssentialCooldowns.displayed[1].id==265187 and rows.DefensiveCooldowns.displayed[1].id==104773)
+assert(#rows.EssentialCooldowns.displayed==1 and #rows.UtilityCooldowns.displayed==0)
+assert(primaryOn==false and backups==1)
 assert(profile.auras["cdm:8"].enabled==false and profile.auras["cdm:9"].displayTarget=="bar")
 assert(profile.auras["cdm:10"].displayTarget=="icon" and profile.auras["cdm:10"].glow.pandemic.mode=="on")
 buttons.Next.click()
@@ -109,14 +123,14 @@ assert(wizard:IsShown())
 buttons.Cooldowns.click();assert(page=="cdmbars"); TenUIOptionsFrame:Hide()
 cvar=false;buttons.Back.click();buttons.Next.click();assert(buttons["Turn on Cooldown Manager"].visible ~= false)
 buttons["Turn on Cooldown Manager"].click();assert(cvar)
-buttons.Back.click();buttons["Add to my HUD"].click()
-assert(#rows.EssentialCooldowns.displayed==2 and backups==1)
+buttons.Back.click();assert(hideMana.get()==false);buttons["Add to my HUD"].click()
+assert(#rows.EssentialCooldowns.displayed==1 and backups==1)
 spec={73,"Protection","",1,"TANK"}
 handlers.PLAYER_SPECIALIZATION_CHANGED()
-buttons["Add to my HUD"].click();assert(rows.EssentialCooldowns.displayed[3].id==2565)
-spec={256,"Discipline","",1,"HEALER"};handlers.PLAYER_SPECIALIZATION_CHANGED()
-buttons["Add to my HUD"].click();assert(rows.EssentialCooldowns.displayed[4].id==47536)
+buttons["Add to my HUD"].click();assert(rows.EssentialCooldowns.displayed[2].id==2565 and backups==2)
+spec={9999,"Unlisted","",1,"HEALER"};handlers.PLAYER_SPECIALIZATION_CHANGED()
+buttons["Add to my HUD"].click();assert(rows.EssentialCooldowns.displayed[3].id==47536 and rows.EssentialCooldowns.displayed[4].id==11)
 spec={};handlers.PLAYER_SPECIALIZATION_CHANGED();assert(buttons["Add to my HUD"].disabled)
 buttons["Skip setup"].click();handlers.PLAYER_ENTERING_WORLD();assert(not wizard:IsShown())
 ns.charDb={};handlers.PLAYER_ENTERING_WORLD();assert(wizard:IsShown())
-print("PASS Quick Setup: per-character login, combat deferral, CDM layout picker and import, TenUI navigation, spec presets, additive application and hidden auras")
+print("PASS Quick Setup: per-character login, combat deferral, CDM layout picker and import, TenUI navigation, per-spec presets with defensive row and Mana hiding, role fallback, additive application and hidden auras")

@@ -79,6 +79,20 @@ table.insert(ns.SetupToggles, { order = 1, label = "Resource bars", tip = "Mana,
         applyOptions()
     end })
 
+-- Quick Setup presets offer to hide the primary bar for specs that never spend it.
+function ns.IsActiveSpecPrimaryEnabled()
+    local entry = getActiveSpecColorEntry()
+    return not (entry and entry.primaryEnabled == false)
+end
+
+function ns.SetActiveSpecPrimaryEnabled(v)
+    local entry = getActiveSpecColorEntry()
+    if not entry then return false end
+    entry.primaryEnabled = v
+    applyOptions()
+    return true
+end
+
 local PREVIEW_FILL_PCT   = 65
 local PREVIEW_ANIM_PERIOD = 7
 local PREVIEW_TOP_PAD    = 24

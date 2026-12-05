@@ -35,8 +35,24 @@ local function activeSpec()
     if index and index > 0 and getInfo then return getInfo(index) end
 end
 
+local SPELL_ROWS = { "EssentialCooldowns", "DefensiveCooldowns", "UtilityCooldowns" }
+local PRESET_KEYS = { EssentialCooldowns = "essential", DefensiveCooldowns = "defensive", UtilityCooldowns = "utility" }
+
+-- Preset rank of a Cooldown Manager aura entry: the first preset buff it carries in any spell field.
+local function presetRank(e, wanted)
+    local best
+    local function check(id)
+        local rank = id and wanted[id]
+        if rank and (not best or rank < best) then best = rank end
+    end
+    check(e.spellID); check(e.overrideSpellID); check(e.displaySpellID); check(e.overrideTooltipSpellID)
+    for _, id in ipairs(e.linkedSpellIDs or {}) do check(id) end
+    return best
+end
+
 -- Build from this spec's learned abilities and aura catalog, independent of displayed rows.
-local function starterPlan(role)
+-- With a spec preset, its rows replace the role heuristics and its buffs fill Tracked Icons.
+local function starterPlan(role, preset)
     local plan, seen, seenAura = {}, {}, {}
     local function addSpell(row, id, limit)
         if #plan[row] < limit and id and not seen[id] and ns.Scanner.IsCandidateKnown(id) then
@@ -45,31 +61,54 @@ local function starterPlan(role)
         end
     end
     ns.Scanner:ScanSpellBook(true)
-    local book = ns.Scanner:GetCandidates("__spellbook", { sourceTag = "spellbook", knownOnly = true })
-    local learned = {}
-    for _, e in ipairs(book) do
-        if e.isKnown then learned[e.id] = true end
-    end
-    for _, group in ipairs({{"EssentialCooldowns", role.main}, {"UtilityCooldowns", role.utility}}) do
-        local row, limit = unpack(group)
-        plan[row] = {}
-        if row == "EssentialCooldowns" then
-            for _, id in ipairs(role.spells) do
-                if learned[id] then addSpell(row, id, limit) end
+    for _, row in ipairs(SPELL_ROWS) do plan[row] = {} end
+    if preset then
+        for _, row in ipairs(SPELL_ROWS) do
+            for _, id in ipairs(preset[PRESET_KEYS[row]] or {}) do addSpell(row, id, math.huge) end
+        end
+    else
+        local book = ns.Scanner:GetCandidates("__spellbook", { sourceTag = "spellbook", knownOnly = true })
+        local learned = {}
+        for _, e in ipairs(book) do
+            if e.isKnown then learned[e.id] = true end
+        end
+        for _, group in ipairs({{"EssentialCooldowns", role.main}, {"UtilityCooldowns", role.utility}}) do
+            local row, limit = unpack(group)
+            if row == "EssentialCooldowns" then
+                for _, id in ipairs(role.spells) do
+                    if learned[id] then addSpell(row, id, limit) end
+                end
+            end
+            for _, e in ipairs(ns.Bars.Scanner.CDM:GetStarterSpells(row)) do
+                if e.type == "spell" then addSpell(row, e.id, limit) end
             end
         end
-        for _, e in ipairs(ns.Bars.Scanner.CDM:GetStarterSpells(row)) do
-            if e.type == "spell" then addSpell(row, e.id, limit) end
+        for _, e in ipairs(book) do
+            if e.isKnown and e.category == "spec" then addSpell("EssentialCooldowns", e.id, role.main) end
         end
-    end
-    for _, e in ipairs(book) do
-        if e.isKnown and e.category == "spec" then addSpell("EssentialCooldowns", e.id, role.main) end
     end
     local icons = ns.Auras:GetConfiguredAuraList("TrackedIcon")
     local bars = ns.Auras:GetConfiguredAuraList("TrackedBars")
+    if preset then
+        local wanted, picked, seenRank = {}, {}, {}
+        for i, id in ipairs(preset.buffs or {}) do wanted[id] = wanted[id] or i end
+        for _, list in ipairs({ icons, bars }) do
+            for _, e in ipairs(list) do
+                local rank = presetRank(e, wanted)
+                local available = e.displayEnabled ~= false and e.isKnown and e.cooldownID and e.spellID
+                if rank and available and not seenRank[rank] and not seenAura[e.cooldownID] then
+                    seenRank[rank], seenAura[e.cooldownID] = true, true
+                    picked[#picked + 1] = { rank = rank, e = e }
+                end
+            end
+        end
+        table.sort(picked, function(a, b) return a.rank < b.rank end)
+        plan.TrackedIcon = {}
+        for i, p in ipairs(picked) do plan.TrackedIcon[i] = p.e end
+    end
     for _, group in ipairs({{"TrackedBars", role.bars, bars, icons}, {"TrackedIcon", role.icons, icons, bars}}) do
         local row, limit = unpack(group)
-        plan[row] = {}
+        if plan[row] then limit = 0 else plan[row] = {} end -- preset buffs already chose this row
         for source = 3, 4 do
             for _, e in ipairs(group[source]) do
                 if #plan[row] >= limit then break end
@@ -84,7 +123,7 @@ local function starterPlan(role)
     return plan
 end
 
-local function applyStarter(plan, role)
+local function applyStarter(plan, role, hidePrimary)
     local displayed = {}
     for _, row in pairs(ns.Bars:GetCurrentRows()) do
         for _, list in ipairs({ row.displayed or {}, row.rows2 and row.rows2.displayed or {} }) do
@@ -94,11 +133,17 @@ local function applyStarter(plan, role)
             end
         end
     end
-    local spells, auras = 0, 0
+    local spells, auras, backedUp = 0, 0, false
     local function backupBeforeChange()
-        if spells == 0 and auras == 0 then ns:BackupProfile() end
+        if not backedUp then ns:BackupProfile(); backedUp = true end
     end
-    for _, row in ipairs({"EssentialCooldowns", "UtilityCooldowns"}) do
+    if hidePrimary and ns.IsActiveSpecPrimaryEnabled() then
+        backupBeforeChange()
+        hidePrimary = ns.SetActiveSpecPrimaryEnabled(false)
+    else
+        hidePrimary = false
+    end
+    for _, row in ipairs(SPELL_ROWS) do
         for _, e in ipairs(plan[row]) do
             if not displayed[ns.Bars.EntryKey(e)] then
                 backupBeforeChange()
@@ -125,7 +170,7 @@ local function applyStarter(plan, role)
         ns.Auras:RefreshTrackedAuraCatalog()
         ns.Auras:RequestRefresh()
     end
-    return spells, auras
+    return spells, auras, hidePrimary
 end
 
 local function para(page, text, anchor, gap, font, color)
@@ -236,7 +281,8 @@ end
 steps[1] = { title = "Spec preset", build = function(page)
     local spec = para(page, "", page.head, 12, UI.Fonts.title, col.textBright)
     local intro = para(page, "Start from a Cooldown Manager layout saved for this spec, or paste one. "
-        .. "TenUI builds a starter HUD from it; fine-tune it in the next step.", spec, 6)
+        .. "TenUI adds its preset for this spec: main, defensive and utility cooldowns plus key buffs. "
+        .. "Trinkets keep their own row; fine-tune everything in the next step.", spec, 6)
     local layoutValues = {}
     local layout = UI.CreateDropdownLikeList(page, "Cooldown Manager layout", layoutValues, function()
         local manager = layoutManager()
@@ -282,6 +328,12 @@ steps[1] = { title = "Spec preset", build = function(page)
     local list = para(page, "", heading, 8)
     local result
     local selectedSpec, selectedRole, selectedProfile, plan
+    local offerPrimary, hidePrimary = false, false
+    local primary = UI.CreateCheckBox(page, "Hide the Mana bar: this spec does not spend Mana",
+        function() return hidePrimary end, function(v) hidePrimary = v end)
+    primary:SetWidth(CONTENT_W)
+    primary:SetPoint("TOPLEFT", list, "BOTTOMLEFT", 0, -10)
+    primary.tip = "Turns off the primary resource bar for this specialization. Turn it back on in Resources."
     local apply
     apply = UI.CreatePrimaryButton(page, "Add to my HUD", function()
         if InCombatLockdown() then return err("apply the preset out of combat.") end
@@ -292,11 +344,10 @@ steps[1] = { title = "Spec preset", build = function(page)
         if not plan or ns.Bars._currentScopeKey ~= ns.Bars:GetCurrentScopeKey() then
             return err("wait for the specialization to finish loading.")
         end
-        local spells, auras = applyStarter(plan, selectedRole)
+        local spells, auras, hidden = applyStarter(plan, selectedRole, offerPrimary and hidePrimary)
         apply:Disable()
-        result:SetText(("Added %d cooldowns and pinned %d auras."):format(spells, auras))
+        result:SetText(("Added %d cooldowns and pinned %d auras.%s"):format(spells, auras, hidden and " Mana bar hidden." or ""))
     end, 150)
-    apply:SetPoint("TOPLEFT", list, "BOTTOMLEFT", 0, -14)
     result = para(page, "", apply, 10)
     page.Refresh = function()
         local id, name, _, _, roleKey = activeSpec()
@@ -306,23 +357,39 @@ steps[1] = { title = "Spec preset", build = function(page)
         layout.Refresh()
         result:SetText("")
         apply:Disable()
+        offerPrimary, hidePrimary = false, false
+        primary:Hide()
+        apply:ClearAllPoints()
+        apply:SetPoint("TOPLEFT", list, "BOTTOMLEFT", 0, -14)
         spec:SetText(role and (name .. "  /  " .. role.label) or "Choose an in-game specialization first.")
         if not role or InCombatLockdown() or not ns.Bars.profileRef or not ns.Auras.profileRef then
             list:SetText("The starter list requires an active specialization and an enabled HUD outside combat.")
             return
         end
-        plan = starterPlan(role)
+        local preset = ns.SpecPresets and ns.SpecPresets[id]
+        plan = starterPlan(role, preset)
         local lines, count = {}, 0
-        for _, group in ipairs({{"EssentialCooldowns","Essential"}, {"UtilityCooldowns","Utility"}, {"TrackedIcon","Tracked Icons"}, {"TrackedBars","Tracked Bars"}}) do
-            local names = {}
-            for _, e in ipairs(plan[group[1]]) do
-                names[#names+1] = e.displayName or e.label or (e.id and C_Spell.GetSpellName(e.id)) or tostring(e.spellID or e.id)
+        for _, group in ipairs({{"EssentialCooldowns","Essential"}, {"DefensiveCooldowns","Defensive"}, {"UtilityCooldowns","Utility"}, {"TrackedIcon","Tracked Icons"}, {"TrackedBars","Tracked Bars"}}) do
+            local entries, names = plan[group[1]], {}
+            for i = 1, math.min(#entries, 8) do
+                local e = entries[i]
+                names[i] = e.displayName or e.label or (e.id and C_Spell.GetSpellName(e.id)) or tostring(e.spellID or e.id)
             end
-            count = count + #names
-            lines[#lines+1] = group[2] .. ":  " .. (#names > 0 and table.concat(names, ", ") or "—")
+            count = count + #entries
+            local text = #names > 0 and table.concat(names, ", ") or "—"
+            if #entries > #names then text = text .. (" +%d more"):format(#entries - #names) end
+            lines[#lines+1] = group[2] .. ":  " .. text
         end
-        list:SetText(table.concat(lines, "\n\n"))
-        if count > 0 then apply:Enable() end
+        list:SetText(table.concat(lines, "\n"))
+        offerPrimary = preset and preset.hidePrimary and ns.IsActiveSpecPrimaryEnabled and ns.IsActiveSpecPrimaryEnabled() or false
+        hidePrimary = offerPrimary
+        if offerPrimary then
+            primary:Show()
+            primary.Refresh()
+            apply:ClearAllPoints()
+            apply:SetPoint("TOPLEFT", primary, "BOTTOMLEFT", 0, -10)
+        end
+        if count > 0 or offerPrimary then apply:Enable() end
     end
 end }
 
