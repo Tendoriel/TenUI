@@ -586,7 +586,7 @@ local function buildCastBarPage(sc)
         end, 22)
 
     children[#children + 1] = C.CreateHelpText(sc,
-        "Moving the Icon Size slider turns Auto off. Re-enable Auto to match the bar height again.")
+        "Enable Auto to match the icon to the bar height.")
 
     children[#children + 1] = C.CreateSlider(sc, "Icon Gap", 0, 20, 1,
         function()

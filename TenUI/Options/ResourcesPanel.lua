@@ -1125,8 +1125,6 @@ local function buildResourcesPage(sc)
             applyOptions()
         end, 2)
 
-    children[#children + 1] = C.CreateHelpText(sc,
-        "Bar-style secondaries (Insanity, Maelstrom...) follow the Primary bar's border/background until changed here.")
 
     local function getSecStyle()
         local rp = getResProfile()
@@ -1190,8 +1188,6 @@ local function buildResourcesPage(sc)
 
     children[#children + 1] = C.CreateSubSection(sc, "Secondary Value Text")
 
-    children[#children + 1] = C.CreateHelpText(sc,
-        "Bar-style secondaries follow the Primary text settings until changed here. For pips and runes this adds a count digit (off by default).")
 
     local function getSecText()
         local rp = getResProfile()

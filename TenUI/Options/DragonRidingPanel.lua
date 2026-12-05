@@ -110,8 +110,6 @@ local function buildDragonRidingPage(sc)
     buildPreview()
 
     children[#children + 1] = C.CreateSection(sc, "Dragon Riding")
-    children[#children + 1] = C.CreateHelpText(sc,
-        "Skyriding HUD: glide speed, Skyward Ascent / Second Wind charges and Whirling Surge cooldown. Shown only while on a skyriding mount.")
 
     children[#children + 1] = C.CreateCheckBox(sc, "Enable Dragon Riding HUD",
         function() return getField("enabled") ~= false end,

@@ -776,7 +776,7 @@ local function buildConsumablesSection(sc, children)
     end)
 
     children[#children + 1] = C.CreateHelpText(sc,
-        "Added items appear in the grid above (always tracked). Right-click an item's icon to remove it.")
+        "Right-click an item's icon to remove it.")
 
     children[#children + 1] = C.CreateSubSection(sc, "Display Options")
 
@@ -977,7 +977,7 @@ local function buildScannerPage(sc)
             )
         else
             children[#children + 1] = C.CreateHelpText(sc,
-                "No custom bars yet. Click 'Create New Bar'. Each bar tracks cooldowns and has its own movable anchor.")
+                "Click 'Create New Bar' to add a custom bar.")
         end
 
         local mgrRow = CreateFrame("Frame", nil, sc)

@@ -142,8 +142,6 @@ local function buildProfilesPage(sc)
 
 
     children[#children + 1] = C.CreateSubSection(sc, "Active Profile")
-    children[#children + 1] = C.CreateHelpText(sc,
-        "A manually selected profile is shared with new characters. Specialization assignments apply when you change spec.")
 
     local profileValues = {}
     local function refreshProfileValues()
@@ -389,8 +387,6 @@ local function buildProfilesPage(sc)
     starts[#children+1] = "Manage"
     children[#children + 1] = C.CreateSubSection(sc, "Spec Profile Swap")
 
-    children[#children + 1] = C.CreateHelpText(sc,
-        "Assign a profile to each specialization. Switching spec automatically activates the assigned profile (out of combat).")
 
     local clearValueKey = "__NONE__"
 
@@ -508,7 +504,7 @@ local function buildProfilesPage(sc)
         children[#children + 1] = C.CreateButton(sc, "Copy Overrides to Current Specialization", function() changeScope(false) end)
         children[#children + 1] = C.CreateButton(sc, "Reset Selected Specialization Overrides", function() changeScope(true) end)
     else
-        children[#children + 1] = C.CreateHelpText(sc, "This profile uses shared settings for every specialization.")
+        children[#children + 1] = C.CreateHelpText(sc, "No saved specialization overrides.")
     end
 
     starts[#children+1] = "Import / Export"

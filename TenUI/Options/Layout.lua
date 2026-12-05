@@ -775,8 +775,6 @@ local function buildLayoutPage(sc)
     children[#children].settingsGroup = "Visibility & Snap"
     starts[#children+1] = "Visibility & Snap"
     children[#children + 1] = C.CreateSection(sc, "Visibility")
-    children[#children + 1] = C.CreateHelpText(sc,
-        "State sets when the bar can appear. The options below hide it in specific situations.")
 
     do
         local stateItems
@@ -884,8 +882,6 @@ local function buildLayoutPage(sc)
     end
 
     children[#children + 1] = C.CreateSection(sc, "Snap System")
-    children[#children + 1] = C.CreateHelpText(sc,
-        "While dragging in Edit Mode, anchors snap to the screen center, edges and other anchors. Typed X/Y values never snap.")
 
     children[#children + 1] = C.CreateCheckBox(sc, "Enable Snapping",
         function() return getSnapProfile().enabled == true end,

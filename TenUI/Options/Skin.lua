@@ -54,8 +54,8 @@ local Theme = {
         minimap  = MEDIA .. "minimap_icon.tga",
     },
     font = {
-        regular  = FONTS .. "AlegreyaSans-Regular.ttf",
-        semibold = FONTS .. "AlegreyaSans-Bold.ttf",
+        regular  = FONTS .. "Spectral-Regular.ttf",
+        semibold = FONTS .. "Spectral-SemiBold.ttf",
         fallback = "Fonts\\FRIZQT__.TTF",
     },
 }

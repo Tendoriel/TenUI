@@ -460,7 +460,6 @@ local function buildQoLPage(sc)
     if isClass then
         addReminderToggle("showInRaid", "Show in raid groups")
         addReminderToggle("hideInRested", "Hide in rested areas")
-        children[#children + 1] = C.CreateHelpText(sc, "Class reminders are hidden in combat, while dead and in spirit form.")
     end
 
     children[#children + 1] = C.CreateSection(sc, "Position")

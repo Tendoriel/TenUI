@@ -4,8 +4,9 @@
 
 For WoW Retail Midnight 12.1.7 (Interface 120107).
 
-- Reworked the Midnight settings artwork with a solar orb between Xal’atath and Alleria. The window scales the illustration evenly and adds a dark overlay behind controls.
-- Updated the settings typography to Alegreya Sans with distinct heading and label weights. Existing HUD font selections are preserved.
+- Reworked the Midnight settings artwork with a gold-and-violet solar orb, free of the runic band, between Xal’atath and Alleria. The window scales the illustration evenly and adds a dark overlay behind controls.
+- Settings use Spectral Regular for controls and Spectral SemiBold for headings. HUD fonts still follow your profile.
+- Removed explanatory text from settings pages. Instructions for actions such as right-clicking an aura to configure its glow remain available.
 - Standardized preview panels and removed explanatory captions. Reminder names remain available on hover. Cooldown previews expand when extra rows are needed for drag and drop.
 - The six Cooldowns category tabs now share the available width and align with the right edge of Group Layout.
 - Fixed Tracked Icons artwork bleeding below the border at short icon heights. The icon image follows the rectangular bounds while stack counts and glow effects keep their own placement.

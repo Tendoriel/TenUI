@@ -416,7 +416,7 @@ local function buildAuraPage(sc)
     children[#children + 1] = C.CreateSection(sc, containerKey == "TrackedBars" and "Tracked Bars" or "Tracked Icons")
 
     local depNote = C.CreateHelpText and C.CreateHelpText(sc,
-        "Synced with Blizzard Cooldown Manager. Toggle checkmarks to show/hide in TenUI, use -> Bar / -> Icon to move between lists, or right-click an aura for detailed settings.")
+        "Toggle checkmarks to show/hide in TenUI, use -> Bar / -> Icon to move between lists, or right-click an aura for detailed settings.")
     if depNote then children[#children + 1] = depNote end
 
     children[#children + 1] = C.CreateButton(sc, "Open Blizzard Cooldown Manager", openBlizzardCDM)
@@ -454,8 +454,6 @@ local function buildAuraPage(sc)
     C.SizePeers({display, layout})
     display:SetPoint("RIGHT", layout, "LEFT", -6, 0)
 
-    children[#children + 1] = C.CreateHelpText(sc,
-        "If the same aura is in both Tracked Icons and Tracked Bars, only one shows it. Choose which.")
 
     children[#children + 1] = C.CreateDropdownLikeList(sc, "Duplicate aura shown in",
         {
@@ -610,7 +608,7 @@ local function buildAuraSettingsPage(sc)
 
     if not spellID then
         children[#children + 1] = C.CreateHelpText(sc,
-            "Select an aura in Tracked Icons or Tracked Bars to open its settings.")
+            "Right-click an aura in Tracked Icons or Tracked Bars to open its settings.")
         C.LayoutVertical(sc, children, 4, -8)
         sc:SetHeight(60)
         return
@@ -833,8 +831,6 @@ local function buildAuraSettingsPage(sc)
         { key = "static", label = "Blizzard (static)" }, { key = "pulse", label = "Blizzard (pulse)" },
     })
     addGlowColor("Pandemic color", "pandemic", { 1, 1, 1, 1 })
-    children[#children + 1] = C.CreateHelpText(sc,
-        "The warning follows Blizzard's refresh window for this aura.")
 
     children[#children + 1] = C.CreateSubSection(sc, "Active Aura")
     activeModeControl = addGlowMode("Active aura highlight", "activeAura")
@@ -864,8 +860,6 @@ local function buildAuraSettingsPage(sc)
         }, function() return (getGlow("maxStacks") or {}).style or "pulse" end,
            function(v) setGlow("maxStacks", "style", v) end)
         addGlowColor("Stack glow color", "maxStacks", {1, .65, .12, 1})
-        children[#children + 1] = C.CreateHelpText(sc,
-            "Enter the stack cap for this player buff. The outline appears at or above that count and clears when stacks drop.")
     end
 
     children[#children + 1] = C.CreateSubSection(sc, "Expiring Aura Glow")

@@ -984,7 +984,6 @@ local function buildGeneralPage(sc)
     end)
 
     children[#children + 1] = C.CreateSection(sc, "Tooltip IDs")
-    children[#children + 1] = C.CreateHelpText(sc, "Add item, spell and icon IDs to tooltips.")
 
     local tooltipChildren = {}
     children[#children + 1] = C.CreateCheckBox(sc, "Enable Tooltip IDs",

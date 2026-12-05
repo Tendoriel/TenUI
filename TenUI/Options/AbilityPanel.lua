@@ -45,7 +45,7 @@ local function buildAbilityPage(sc)
 
     if not spellID then
         children[#children + 1] = C.CreateHelpText(sc,
-            "Select an ability in the Cooldowns preview to open its settings.")
+            "Right-click an ability in the Cooldowns preview to open its settings.")
         C.LayoutVertical(sc, children, 4, -8)
         sc:SetHeight(60)
         return
@@ -251,9 +251,6 @@ local function buildAbilityPage(sc)
             restylePreview()
         end, { 1, 1, 1, 1 })
 
-    children[#children + 1] = C.CreateHelpText(sc,
-        "The Blizzard style uses the game's animated proc art and ignores the color. " ..
-        "Color applies to the other styles.")
 
     children[#children + 1] = C.CreateSubSection(sc, "Ready Glow")
 
@@ -332,9 +329,6 @@ local function buildAbilityPage(sc)
             restylePreview()
         end, { 0.3, 1, 0.3, 1 })
 
-    children[#children + 1] = C.CreateHelpText(sc,
-        "Glows while the ability is ready (ignores the global cooldown). " ..
-        "'Only in Combat' limits it to combat.")
 
     children[#children + 1] = C.CreateSubSection(sc, "Max Stacks Glow")
 
@@ -413,9 +407,6 @@ local function buildAbilityPage(sc)
             restylePreview()
         end, { 1, 0.5, 0, 1 })
 
-    children[#children + 1] = C.CreateHelpText(sc,
-        "Glows a charge ability when all its charges are available (at max stacks). " ..
-        "Only applies to abilities that have charges. 'Only in Combat' limits it to combat.")
 
     children[#children + 1] = C.CreateSubSection(sc, "On Cooldown State")
 
@@ -561,10 +552,6 @@ local function buildAbilityPage(sc)
                 end
             end
         )
-        children[#children + 1] = C.CreateHelpText(sc,
-            "When on, this bar slot is removed entirely while the spell is unlearned " ..
-            "(no greyed icon, no gap) and reappears automatically when learned. " ..
-            "When off (default), an unlearned spell shows greyed in place.")
     end
 
     children[#children + 1] = C.CreateCheckBox(sc, "Combat Only",
