@@ -4,7 +4,7 @@
 
 For WoW Retail Midnight 12.1.7 (Interface 120107).
 
-- Replaced all ten TenUI status-bar textures with elemental designs. Existing texture selections and bar colors carry over.
+- Redrew all ten elemental status-bar textures with flowing color gradients, soft highlights, and fine embers or starlight on select styles. Existing texture selections and custom tints carry over.
 - Quick Setup opens once per character and waits until combat ends when needed. Run it again with `/tenui setup`.
 - The wizard opens TenUI's Cooldowns, Tracked Icons and Tracked Bars editors. Close settings to return to the same step.
 - Preview a starter HUD for the active specialization and role, then add learned abilities and tracked auras. The preset preserves existing rows, custom aura assignments and hidden entries.
