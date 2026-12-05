@@ -4,6 +4,7 @@
 
 For WoW Retail Midnight 12.1.7 (Interface 120107).
 
+- Added 12 animated glow textures for cooldowns and tracked auras. Blue Fire and Blue Plasma expand the elemental sets. New patterns include Arcane Script, Frost Crown, Tidal Weave, Astral Comets, Briar Thorns, Void Eclipse, Silver Echo, Amber Lanterns, Cinder Trail and Signal Dash.
 - Reworked the Midnight settings artwork with a gold-and-violet solar orb, free of the runic band, between Xal’atath and Alleria. The window scales the illustration evenly and adds a dark overlay behind controls.
 - Settings use Spectral Regular for controls and Spectral SemiBold for headings. HUD fonts still follow your profile.
 - Removed explanatory text from settings pages. Instructions for actions such as right-clicking an aura to configure its glow remain available.

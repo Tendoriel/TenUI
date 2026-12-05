@@ -46,7 +46,7 @@ Cooldown Manager settings in an earlier release:
 - Combat-aware visibility options.
 
 ### Glow Effects
-- Animated border glows for procs and ability highlights, with ten distinct flipbook styles.
+- Animated border glows for procs and ability highlights, with 27 animated textures.
 - Separate glows for procs, ready abilities, maximum charges, active auras and pandemic windows, each with its own style, color and on/off toggle.
 - Per-purpose defaults with a live preview in the options window.
 

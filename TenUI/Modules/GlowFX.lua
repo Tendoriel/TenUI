@@ -48,6 +48,18 @@ local STYLE_DB = {
     green_plasma        = { fps = 14 },
     gold_plasma         = { fps = 14 },
     gold_sparkle        = { fps = 10 },
+    blue_fire           = { fps = 12 },
+    blue_plasma         = { fps = 14 },
+    arcane_script       = { fps = 10 },
+    frost_crown         = { fps = 10 },
+    tidal_weave         = { fps = 12 },
+    astral_comets       = { fps = 14 },
+    briar_thorns        = { fps = 10 },
+    void_eclipse        = { fps = 10 },
+    silver_echo         = { fps = 10 },
+    amber_lanterns      = { fps = 10 },
+    cinder_trail        = { fps = 13 },
+    signal_dash         = { fps = 14 },
 }
 
 local DEFAULT_EXTENT = 14
