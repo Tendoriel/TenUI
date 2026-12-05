@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.7.4] - 2026-12-05
+
+For WoW Retail Midnight 12.1.7 (Interface 120107).
+
+- Quick Setup has a starter preset for each of the 40 specializations. It fills Essential, Defensive and Utility cooldowns and Tracked Icons with the abilities and buffs that spec uses, and adds only spells you know.
+- Personal and group defensives go to the Defensive row. Movement, crowd control, dispels and taunts go to Utility. Trinkets stay in their own row.
+- Specs that never spend Mana (Balance, Devastation, Augmentation, Fire and Frost Mage, Protection and Retribution Paladin, Shadow Priest, Elemental and Enhancement Shaman, and all Warlocks) get a "Hide the Mana bar" option in step 1, on by default.
+- Step 1 lists every row the preset fills, including Defensive and Tracked Bars.
+- Fixed the settings window and Quick Setup switching to another addon's font when a font replacer such as NaowhUI is installed. TenUI windows restore their own fonts each time they open. The Default font setting still changes only HUD text.
+
 ## [0.7.3] - 2026-12-05
 
 For WoW Retail Midnight 12.1.7 (Interface 120107).

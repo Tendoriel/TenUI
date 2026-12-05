@@ -2,9 +2,9 @@
 
 A clean, combat-focused HUD for World of Warcraft: cooldowns, auras, resources, cast bar and trinkets in one configurable package.
 
-TenUI 0.7.3 targets WoW Retail Midnight 12.1.7 (Interface 120107). See the [changelog](CHANGELOG.md) for version history.
+TenUI 0.7.4 targets WoW Retail Midnight 12.1.7 (Interface 120107). See the [changelog](CHANGELOG.md) for version history.
 
-Quick Setup opens on the first login for each character. It starts from a Cooldown Manager layout saved for your specialization, or one you paste in, builds a starter HUD from it, then lets you fine-tune TenUI's cooldown and aura lists. Use `/tenui setup` to reopen it.
+Quick Setup opens on the first login for each character. It starts from a Cooldown Manager layout saved for your specialization, or one you paste in, builds a starter HUD from it with TenUI's preset for your specialization (main, defensive and utility cooldowns plus key buffs), then lets you fine-tune TenUI's cooldown and aura lists. Use `/tenui setup` to reopen it.
 
 [![Website](https://img.shields.io/badge/Website-tenuiaddon.com-08979c?style=flat)](https://tenuiaddon.com/) [![CurseForge](https://img.shields.io/badge/Download-CurseForge-F16436?style=flat)](https://www.curseforge.com/wow/addons/tenui) [![GitHub Releases](https://img.shields.io/badge/GitHub-Releases-181717?style=flat)](https://github.com/Tendoriel/TenUI/releases) [![WoW](https://img.shields.io/badge/WoW-12.1.7-blue?style=flat)](https://github.com/Tendoriel/TenUI) [![License](https://img.shields.io/badge/License-MIT-green?style=flat)](https://github.com/Tendoriel/TenUI/blob/main/LICENSE) [![Issues](https://img.shields.io/badge/Report-Issues-orange?style=flat)](https://github.com/Tendoriel/TenUI/issues)
 
