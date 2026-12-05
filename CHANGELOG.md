@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.7.2] - 2026-12-05
+
+For WoW Retail Midnight 12.1.7 (Interface 120107).
+
+- Switched settings labels and controls to Alegreya Sans. Cooldown Manager now fits inside the existing sidebar with room for the selection marker. Section headings retain Spectral.
+- Fixed the window scale readout truncating values such as 100% between the minus and plus buttons. The full percentage stays centered from 60% through 150%.
+- The Cooldown Manager scan status no longer ends in an ellipsis. It shows the candidate count and the last scan on one line, and the full scanner log stays on the Information page.
+
 ## [0.7.1] - 2026-12-04
 
 For WoW Retail Midnight 12.1.7 (Interface 120107).

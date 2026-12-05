@@ -297,15 +297,17 @@ function Options:_BuildWindow()
     local scaleMinusBtn = makeScaleStepBtn("-", -SCALE_STEP)
     scaleMinusBtn:SetPoint("LEFT", footer, "LEFT", 40, 2)
 
-    local scaleLabel = UI.Text(footer, UI.Fonts.value, Theme.color.textDim)
-    scaleLabel:SetPoint("LEFT", scaleMinusBtn, "RIGHT", 3, 0)
-    scaleLabel:SetWidth(34)
-    scaleLabel:SetJustifyH("CENTER")
+    local scaleSlot = CreateFrame("Frame", nil, footer)
+    scaleSlot:SetSize(50, 20)
+    scaleSlot:SetPoint("LEFT", scaleMinusBtn, "RIGHT", 0, 0)
+    local scaleLabel = UI.Text(scaleSlot, UI.Fonts.value, Theme.color.textBright)
+    scaleLabel:SetPoint("CENTER")
+    scaleLabel:SetWordWrap(false)
     scaleLabel:SetText(math.floor(getSavedOptionsScale() * 100 + 0.5) .. "%")
     f.scaleLabel = scaleLabel
 
     local scalePlusBtn = makeScaleStepBtn("+", SCALE_STEP)
-    scalePlusBtn:SetPoint("LEFT", scaleLabel, "RIGHT", 3, 0)
+    scalePlusBtn:SetPoint("LEFT", scaleSlot, "RIGHT", 0, 0)
 
     _frame = f
     _built = true

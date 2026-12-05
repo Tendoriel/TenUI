@@ -54,7 +54,7 @@ local Theme = {
         minimap  = MEDIA .. "minimap_icon.tga",
     },
     font = {
-        regular  = FONTS .. "Spectral-Regular.ttf",
+        regular  = FONTS .. "AlegreyaSans-Regular.ttf",
         semibold = FONTS .. "Spectral-SemiBold.ttf",
         fallback = "Fonts\\FRIZQT__.TTF",
     },
@@ -79,6 +79,7 @@ UI.Fonts = {
     title   = makeFontObject("TenUI_FontTitle",   Theme.font.semibold, 15),
     section = makeFontObject("TenUI_FontSection", Theme.font.semibold, 13),
     label   = makeFontObject("TenUI_FontLabel",   Theme.font.regular,  15),
+    nav     = makeFontObject("TenUI_FontNav",     Theme.font.regular,  14),
     value   = makeFontObject("TenUI_FontValue",   Theme.font.regular,  14),
     small   = makeFontObject("TenUI_FontSmall",   Theme.font.regular,  13),
 }
@@ -451,11 +452,15 @@ function UI.CreateSidebarItem(parent, label, onClick)
     edge:Hide()
     local marker = UI.Rect(btn, "ARTWORK", Theme.color.violet)
     marker:SetSize(4, 4)
-    marker:SetPoint("RIGHT", btn, "RIGHT", -8, 0)
+    marker:SetPoint("RIGHT", btn, "RIGHT", -6, 0)
     marker:SetRotation(math.pi / 4)
     marker:Hide()
-    local fs = UI.Text(btn, UI.Fonts.label, Theme.color.textDim, label)
-    fs:SetPoint("LEFT", btn, "LEFT", 20, 0)
+    local fs = UI.Text(btn, UI.Fonts.nav, Theme.color.textDim, label)
+    -- Keeps "Cooldown Manager" whole down to ~0.8 screen pixels per UI unit, where glyph rounding widens text most.
+    fs:SetPoint("LEFT", btn, "LEFT", 18, 0)
+    fs:SetPoint("RIGHT", marker, "LEFT", -5, 0)
+    fs:SetWordWrap(false)
+    fs:SetJustifyH("LEFT")
     btn.label = fs
     btn._selected = false
     function btn.SetSelected(self, sel)

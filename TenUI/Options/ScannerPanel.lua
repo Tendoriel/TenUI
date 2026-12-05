@@ -361,7 +361,9 @@ local function rebuildCandidateGrid()
         end
     end
     _candidateListFrame:SetHeight(math_max(-y, 36))
-    updateStatusLabel(#items .. " candidates · " .. (ns.Scanner and ns.Scanner:GetLastScanSummary() or "") )
+    -- One status line: the summary's perf and log lines belong to the Information page.
+    local summary = ns.Scanner and ns.Scanner:GetLastScanSummary() or ""
+    updateStatusLabel(#items .. " candidates · " .. summary:match("^[^\n]*"))
     relayoutBarSection()
 end
 
