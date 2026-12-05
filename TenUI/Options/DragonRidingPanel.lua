@@ -53,6 +53,11 @@ local function rebuild()
     refreshPreview()
 end
 
+ns.SetupToggles = ns.SetupToggles or {}
+table.insert(ns.SetupToggles, { order = 3, label = "Skyriding HUD", tip = "Speed and charges while skyriding.",
+    get = function() return getField("enabled") ~= false end,
+    set = function(v) setField("enabled", v) rebuild() end })
+
 local function redraw()
     if ns.dragonRidingRedraw then ns.dragonRidingRedraw() end
     refreshPreview()
@@ -74,6 +79,12 @@ local function buildPreview()
         return
     end
     _preview = view
+    local link = ns.UI.LinkPreview
+    link(view.speedBar, "dragonriding", "Speed Color")
+    link(view.speedBar.text, "dragonriding", "Show Speed Text")
+    link(view.skyFrame, "dragonriding", "Charge Fill")
+    link(view.swFrame, "dragonriding", "Second Wind Fill")
+    link(view.wsIcon, "dragonriding", "Show Cooldown Text")
     block:SetScript("OnSizeChanged", refreshPreview)
     refreshPreview()
 end

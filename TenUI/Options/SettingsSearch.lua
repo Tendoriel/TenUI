@@ -73,12 +73,16 @@ function ns.AddSettingsSearch(header, pageMap, closeButton)
             if hit.tab ~= "" then ns:GetUIState().lastOptionsSub[hit.page] = hit.tab end
             ns.Options:SelectPage(hit.page, true)
         end
-        local page = pageMap[hit.page]
+        ns.RevealSetting(hit.page, hit.label)
+    end
+    -- Scroll a page to the row with this label and flash it; previews reuse it for click-to-setting.
+    function ns.RevealSetting(pageKey, labelText)
+        local page = pageMap[pageKey]
         if not page or not page.scrollChild then return end
         C_Timer.After(0, function()
             for _, row in ipairs({page.scrollChild:GetChildren()}) do
                 local label = rowLabel(row)
-                if label and label:lower() == hit.label:lower() then
+                if label and label:lower() == labelText:lower() then
                     if page.scrollChild.RevealSetting then page.scrollChild.RevealSetting(row) end
                     page.scrollFrame:UpdateScrollChildRect()
                     if not row:GetTop() then return end
@@ -141,4 +145,38 @@ function ns.AddSettingsSearch(header, pageMap, closeButton)
     input:SetScript("OnEscapePressed",function() input:SetText("") input:ClearFocus() end)
     input:SetScript("OnHide",function() input:SetText("") input:ClearFocus() end)
     return input
+end
+
+-- Makes a preview element clickable: it scrolls to and flashes the setting that styles it.
+function ns.UI.LinkPreview(region, pageKey, label)
+    -- Frames own the hot spot; text and textures lend it to their frame, sit above bars and follow their visibility.
+    local isRegion = not region.GetChildren
+    local parent = isRegion and region:GetParent() or region
+    local hot = CreateFrame("Button", nil, parent)
+    local pad = isRegion and 3 or 0
+    hot:SetPoint("TOPLEFT", region, "TOPLEFT", -pad, pad)
+    hot:SetPoint("BOTTOMRIGHT", region, "BOTTOMRIGHT", pad, -pad)
+    hot:SetFrameLevel(parent:GetFrameLevel() + (isRegion and 22 or 20))
+    if isRegion then
+        local function sync() hot:SetShown(region:IsShown()) end
+        hooksecurefunc(region, "Show", sync)
+        hooksecurefunc(region, "Hide", sync)
+        hooksecurefunc(region, "SetShown", sync)
+        sync()
+    end
+    local edge = ns.UI.Border(hot, ns.UI.Theme.color.accent)
+    edge.SetShown(false)
+    hot:SetScript("OnEnter", function(self)
+        edge.SetShown(true)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(label, 1, 1, 1)
+        GameTooltip:AddLine("Click to jump to this setting.", .6, .6, .65)
+        GameTooltip:Show()
+    end)
+    hot:SetScript("OnLeave", function(self)
+        edge.SetShown(false)
+        if GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+    end)
+    hot:SetScript("OnClick", function() if ns.RevealSetting then ns.RevealSetting(pageKey, label) end end)
+    return hot
 end

@@ -54,8 +54,9 @@ local Theme = {
         minimap  = MEDIA .. "minimap_icon.tga",
     },
     font = {
-        regular  = FONTS .. "AlegreyaSans-Regular.ttf",
-        semibold = FONTS .. "Spectral-SemiBold.ttf",
+        regular  = FONTS .. "SourceSans3-Regular.ttf",
+        medium   = FONTS .. "SourceSans3-Medium.ttf",
+        semibold = FONTS .. "Inter-SemiBold.ttf",
         fallback = "Fonts\\FRIZQT__.TTF",
     },
 }
@@ -75,11 +76,11 @@ local function makeFontObject(name, path, size, flags)
 end
 
 UI.Fonts = {
-    header  = makeFontObject("TenUI_FontHeader",  Theme.font.semibold, 17),
-    title   = makeFontObject("TenUI_FontTitle",   Theme.font.semibold, 15),
-    section = makeFontObject("TenUI_FontSection", Theme.font.semibold, 13),
-    label   = makeFontObject("TenUI_FontLabel",   Theme.font.regular,  15),
-    nav     = makeFontObject("TenUI_FontNav",     Theme.font.regular,  14),
+    header  = makeFontObject("TenUI_FontHeader",  Theme.font.semibold, 15),
+    title   = makeFontObject("TenUI_FontTitle",   Theme.font.semibold, 13),
+    section = makeFontObject("TenUI_FontSection", Theme.font.semibold, 11),
+    label   = makeFontObject("TenUI_FontLabel",   Theme.font.medium,   14),
+    nav     = makeFontObject("TenUI_FontNav",     Theme.font.medium,   14),
     value   = makeFontObject("TenUI_FontValue",   Theme.font.regular,  14),
     small   = makeFontObject("TenUI_FontSmall",   Theme.font.regular,  13),
 }

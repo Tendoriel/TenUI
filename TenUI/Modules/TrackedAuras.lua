@@ -79,11 +79,39 @@ function TrackedAuras:CreateStackGlow(parent)
     return { bar = bar, animation = animation, fade = fade }
 end
 
-function TrackedAuras:SetStackGlow(state, settings, button)
+-- Custom glows overflow the icon; the padded bar keeps them inside the clip.
+local STACK_GLOW_PAD = 20
+
+local function setStackBarPadding(state, pad)
+    if state.pad == pad then return end
+    local bar, parent = state.bar, state.bar:GetParent()
+    bar:ClearAllPoints()
+    bar:SetPoint("TOPLEFT", parent, "TOPLEFT", -pad, pad)
+    bar:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", pad, -pad)
+    state.pad = pad
+end
+
+-- The clip follows the native fill, so a custom glow shows only at the cap
+-- without Lua reading the (secret in combat) application count.
+local function getStackClip(state)
+    if state.clip then return state.clip end
+    local fill = state.bar:GetStatusBarTexture()
+    local clip = CreateFrame("Frame", nil, state.bar)
+    clip:SetClipsChildren(true)
+    clip:EnableMouse(false)
+    clip:SetFrameLevel(state.bar:GetFrameLevel() + 1)
+    clip:SetPoint("TOPLEFT", fill, "TOPLEFT")
+    clip:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT")
+    state.clip = clip
+    return clip
+end
+
+function TrackedAuras:SetStackGlow(state, settings, button, custom)
     local bar = state.bar
     if not settings then
         bar:Hide()
         state.animation:Stop()
+        if state.clip then state.clip:Hide() end
         if button and state.threshold then pcall(button.ClearApplicationBar, button) end
         state.threshold = nil
         return
@@ -99,6 +127,19 @@ function TrackedAuras:SetStackGlow(state, settings, button)
         bar:SetValue(cap)
     end
     state.threshold = cap
+    if custom then
+        setStackBarPadding(state, STACK_GLOW_PAD)
+        state.animation:Stop()
+        bar:SetAlpha(1)
+        bar:SetStatusBarColor(1, 1, 1, 0)
+        bar:Show()
+        state.mode = "custom"
+        local clip = getStackClip(state)
+        clip:Show()
+        return clip
+    end
+    setStackBarPadding(state, 3)
+    if state.clip then state.clip:Hide() end
     bar:SetStatusBarColor(unpack(settings.color or {1, .65, .12, 1}))
     local mode = settings.style or "pulse"
     if state.mode ~= mode or not bar:IsShown() then
@@ -171,6 +212,7 @@ local auraAnimations = {
     activeAura = { "AddAuraShownAnimation", "RemoveAuraShownAnimation" },
     lowTimeAura = { "AddAuraShownAnimation", "RemoveAuraShownAnimation" },
     pandemic = { "AddAuraShownAnimation", "RemoveAuraShownAnimation" },
+    maxStacks = { "AddAuraShownAnimation", "RemoveAuraShownAnimation" },
     proc = { "AddAuraAssignedAnimation", "RemoveAuraAssignedAnimation" },
 }
 
@@ -460,17 +502,28 @@ local function applyStyle(button, regions, config, restyle)
     styleText(regions.count, button, style.count, "BOTTOMRIGHT")
     regions.timer:SetShown(style.showTimer)
     regions.count:SetShown(style.showCount)
+    local stackAnimation
     if regions.stackGlow and (style.stackGlow or regions.stackGlow.threshold) then
-        TrackedAuras:SetStackGlow(regions.stackGlow, style.stackGlow, button)
+        local settings = style.stackGlow
+        local name = settings and ns.Glow:GetStyleRenderer(settings.style) and settings.style or nil
+        local clip = TrackedAuras:SetStackGlow(regions.stackGlow, settings, button, name ~= nil)
+        local host
+        host, stackAnimation = applyCustomGlow(button, regions, config, "maxStacks", name,
+            settings and settings.color or { 1, .65, .12, 1 })
+        if host and clip and host:GetParent() ~= clip then
+            host:SetParent(clip)
+            host:SetFrameLevel(clip:GetFrameLevel() + 1)
+        end
     end
     local pandemicAnimation = applyPandemicStyle(button, regions, config)
     applyGainFlash(button, regions, config)
     local lowTimeAnimation = applyLowTimeGlow(button, regions, config)
-    if restyle and (activeAnimation or pandemicAnimation or lowTimeAnimation) then
+    if restyle and (activeAnimation or pandemicAnimation or lowTimeAnimation or stackAnimation) then
         -- Refresh Blizzard's visibility so an already assigned aura uses the new style.
         if activeAnimation then activeAnimation:Play() end
         if pandemicAnimation then pandemicAnimation:Play() end
         if lowTimeAnimation then lowTimeAnimation:Play() end
+        if stackAnimation then stackAnimation:Play() end
         button:SetIcon(regions.icon)
     end
 end

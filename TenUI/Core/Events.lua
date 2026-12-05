@@ -129,7 +129,7 @@ ns:RegisterEvent("PLAYER_LOGIN", function()
     end
     local state = failed and #failed > 0 and "started with module errors"
         or (ns.hudEnabled and "loaded" or "HUD disabled")
-    DEFAULT_CHAT_FRAME:AddMessage(("|cff4fc3f7TenUI|r v%s %s. Type |cffffd200/tenui|r for commands."):format(tostring(ns.version), state))
+    DEFAULT_CHAT_FRAME:AddMessage(("|cff4fc3f7TenUI|r v%s %s. |cffffd200/tenui|r settings, |cffffd200/tenui help|r commands."):format(tostring(ns.version), state))
     ns:Fire("READY")
 end)
 

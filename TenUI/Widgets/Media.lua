@@ -12,6 +12,7 @@ local FONT_DIR = [[Interface\AddOns\TenUI\Media\Fonts\]]
 local BUNDLED_FONTS = {
     { name = "IBM Plex Mono",          path = FONT_DIR .. "IBMPlexMono-Regular.ttf" },
     { name = "IBM Plex Mono SemiBold", path = FONT_DIR .. "IBMPlexMono-SemiBold.ttf" },
+    { name = "Inter SemiBold",         path = FONT_DIR .. "Inter-SemiBold.ttf" },
 }
 
 if LSM then

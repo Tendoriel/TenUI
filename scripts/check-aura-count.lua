@@ -46,7 +46,11 @@ print("PASS immediate and delayed native aura stack bindings and style changes")
 
 -- Check exactly what the native binding receives, including restyling a reused icon.
 Enum = {StatusBarInterpolation = {Immediate = 0}}
-local bar = {SetAlpha=noop, SetStatusBarColor=noop}
+local parent = {}
+local bar = {SetAlpha=noop, SetStatusBarColor=noop, GetParent=function() return parent end, ClearAllPoints=noop}
+function bar:SetPoint(point, relative, anchor, x, y)
+    assert(relative == parent and point == anchor and math.abs(x) == 3 and x == -y)
+end
 function bar:Show() self.shown = true end
 function bar:Hide() self.shown = false end
 function bar:IsShown() return self.shown end

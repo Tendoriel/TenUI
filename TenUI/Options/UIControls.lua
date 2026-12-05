@@ -230,12 +230,7 @@ local function addReset(row, value, apply)
         if type(value) == "table" then apply(unpack(value)) else apply(value) end
         row.Refresh()
     end)
-    row:HookScript("OnEnter", function()
-        GameTooltip:SetOwner(row, "ANCHOR_BOTTOM")
-        GameTooltip:SetText("Right-click the label to restore its default")
-        GameTooltip:Show()
-    end)
-    row:HookScript("OnLeave", function() if GameTooltip:IsOwned(row) then GameTooltip:Hide() end end)
+    row.resetHint = true -- shown by the shared control tooltip (Tips.lua)
 end
 
 function UI.CreateSlider(parent, labelText, minVal, maxVal, step, get, set, default)
@@ -481,7 +476,7 @@ local function getPopup()
     p:SetFrameStrata("TOOLTIP")
     p:SetClampedToScreen(true)
     p:Hide()
-    local bg = UI.Rect(p, "BACKGROUND", { 0.024, 0.031, 0.063, 0.98 })
+    local bg = UI.Rect(p, "BACKGROUND", { C_INPUT[1], C_INPUT[2], C_INPUT[3], 0.98 })
     bg:SetAllPoints(p)
     p._border = UI.Border(p, Theme.color.line)
 
@@ -517,6 +512,7 @@ local function getPopup()
     p:SetScript("OnEvent", function(self) self:Hide() end)
     p:SetScript("OnHide", function()
         catcher:Hide()
+        if _popupOwner and _popupOwner.SetOpen then _popupOwner.SetOpen(false) end
         _popupOwner = nil
     end)
     _popup = p
@@ -564,9 +560,10 @@ end
 
 local function openPopupFor(owner, anchorBtn, values, currentKey, onPick, positionGrid)
     local p = getPopup()
-    if p:IsShown() and _popupOwner == owner then
+    if p:IsShown() then
+        local same = _popupOwner == owner
         p:Hide()
-        return
+        if same then return end
     end
     _popupOwner = owner
 
@@ -613,24 +610,33 @@ local function openPopupFor(owner, anchorBtn, values, currentKey, onPick, positi
         row:Show()
     end
 
+    -- Same scale as the field, so the list is exactly as wide; the 1px overlap shares one border line.
+    p:SetScale(anchorBtn:GetEffectiveScale() / UIParent:GetEffectiveScale())
     p:SetSize(W, H + 2)
     p:ClearAllPoints()
-    local bx, by = anchorBtn:GetLeft(), anchorBtn:GetBottom()
-    local scale = anchorBtn:GetEffectiveScale() / UIParent:GetEffectiveScale()
-    if bx and by then
-        bx, by = bx * scale, by * scale
-        if by - H < 0 then
-            local bt = (anchorBtn:GetTop() or by) * scale
-            p:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", bx, bt)
-        else
-            p:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", bx, by)
-        end
+    if (anchorBtn:GetBottom() or 0) * anchorBtn:GetEffectiveScale() < (H + 2) * p:GetEffectiveScale() then
+        p:SetPoint("BOTTOMLEFT", anchorBtn, "TOPLEFT", 0, -1)
     else
-        p:SetPoint("TOPLEFT", anchorBtn, "BOTTOMLEFT", 0, 0)
+        p:SetPoint("TOPLEFT", anchorBtn, "BOTTOMLEFT", 0, 1)
     end
     p._listContainer.scrollFrame:SetVerticalScroll(0)
     p._catcher:Show()
     p:Show()
+    if owner.SetOpen then owner.SetOpen(true) end
+end
+
+-- Thin drawn chevron in the theme's line style; points up while the list is open.
+local function makeChevron(parent)
+    local lines = { parent:CreateLine(nil, "OVERLAY"), parent:CreateLine(nil, "OVERLAY") }
+    for _, line in ipairs(lines) do line:SetThickness(1.5) end
+    return function(up, color)
+        local edge, tip = up and -2 or 2, up and 2 or -2
+        lines[1]:SetStartPoint("RIGHT", parent, -14, edge)
+        lines[1]:SetEndPoint("RIGHT", parent, -10, tip)
+        lines[2]:SetStartPoint("RIGHT", parent, -10, tip)
+        lines[2]:SetEndPoint("RIGHT", parent, -6, edge)
+        for _, line in ipairs(lines) do line:SetColorTexture(unpack(color)) end
+    end
 end
 
 function UI.CreateSegmentedControl(parent, labelText, values, get, set)
@@ -681,12 +687,21 @@ function UI.CreateDropdownLikeList(parent, labelText, values, get, set, opts)
 
     local btnLabel = UI.Text(btn, UI.Fonts.value, Theme.color.textBright)
     btnLabel:SetPoint("LEFT", btn, "LEFT", 6, 0)
-    btnLabel:SetPoint("RIGHT", btn, "RIGHT", -16, 0)
+    btnLabel:SetPoint("RIGHT", btn, "RIGHT", -20, 0)
     btnLabel:SetWordWrap(false)
     btnLabel:SetJustifyH("LEFT")
 
-    local chevron = UI.Text(btn, UI.Fonts.small, Theme.color.textDim, "v")
-    chevron:SetPoint("RIGHT", btn, "RIGHT", -5, 0)
+    local setChevron, open = makeChevron(btn), false
+    local function paint(hot)
+        hot = hot or open
+        border.SetColor(unpack(hot and Theme.color.line or C_LINE))
+        setChevron(open, hot and Theme.color.accent or Theme.color.textDim)
+    end
+    paint(false)
+    f.SetOpen = function(v)
+        open = v
+        paint(btn:IsMouseOver())
+    end
 
     local function getLabelForKey(k)
         if not values then return tostring(k or "") end
@@ -717,8 +732,7 @@ function UI.CreateDropdownLikeList(parent, labelText, values, get, set, opts)
         end, opts and opts.positionGrid)
     end)
     btn:SetScript("OnEnter", function()
-        border.SetColor(unpack(Theme.color.line))
-        chevron:SetTextColor(unpack(Theme.color.accent))
+        paint(true)
         if btnLabel:IsTruncated() then
             GameTooltip:SetOwner(btn, "ANCHOR_TOP")
             GameTooltip:SetText(btnLabel:GetText())
@@ -726,8 +740,7 @@ function UI.CreateDropdownLikeList(parent, labelText, values, get, set, opts)
         end
     end)
     btn:SetScript("OnLeave", function()
-        border.SetColor(unpack(C_LINE))
-        chevron:SetTextColor(unpack(Theme.color.textDim))
+        paint(false)
         if GameTooltip:IsOwned(btn) then GameTooltip:Hide() end
     end)
 

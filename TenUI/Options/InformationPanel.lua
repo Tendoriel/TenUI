@@ -35,18 +35,11 @@ local function buildInformationPage(sc)
 
     children[#children + 1] = C.CreateSubSection(sc, "Slash Commands")
 
-    local cmdText = table.concat({
-        "/tenui options         - open this window",
-        "/tenui debug           - toggle debug log window",
-        "/tenui debug clear     - clear debug log",
-        "/tenui lock / unlock   - lock/unlock anchor frames",
-        "/tenui reset anchors   - reset all anchors to defaults",
-        "/tenui bars scan       - re-scan Blizzard CDM",
-        "/tenui trinkets rescan - re-scan trinkets",
-        "/tenui auras rescan    - refresh aura mirror",
-        "/tenui castbar test    - test cast bar animation",
-        "/tenui version         - print version",
-    }, "\n")
+    local cmdLines = {}
+    for _, c in ipairs(ns.PLAYER_COMMANDS or {}) do
+        cmdLines[#cmdLines + 1] = c[1] .. "  -  " .. c[2]
+    end
+    local cmdText = table.concat(cmdLines, "\n")
 
     local cmdLabel = C.CreateHelpText(sc, cmdText)
     children[#children + 1] = cmdLabel

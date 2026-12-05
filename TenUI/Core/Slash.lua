@@ -4,10 +4,29 @@ local function out(msg)
     DEFAULT_CHAT_FRAME:AddMessage("|cff4fc3f7TenUI|r: " .. tostring(msg))
 end
 
+-- Player-facing list; diagnostics live under /tenui dev.
+local PLAYER_COMMANDS = {
+    { "/tenui", "open settings" },
+    { "/tenui edit", "move frames (Edit Mode)" },
+    { "/tenui setup", "run the quick setup again" },
+    { "/tenui lock", "finish moving frames" },
+    { "/tenui reset anchors", "put all frames back to default spots" },
+    { "/tenui profile <name>", "switch profile (no name = list)" },
+    { "/tenui version", "show version" },
+    { "/tenui dev", "developer and diagnostic commands" },
+}
+ns.PLAYER_COMMANDS = PLAYER_COMMANDS
+
 local function showHelp()
     out("v" .. tostring(ns.version) .. " commands:")
-    out("  |cffffd200/tenui|r                       -- show version and commands")
-    out("  |cffffd200/tenui help|r                  -- this list")
+    for _, c in ipairs(PLAYER_COMMANDS) do
+        out(("  |cffffd200%s|r -- %s"):format(c[1], c[2]))
+    end
+end
+
+local function showDevHelp()
+    out("v" .. tostring(ns.version) .. " developer commands:")
+    out("  |cffffd200/tenui help|r                  -- player commands")
     out("  |cffffd200/tenui debug|r                 -- toggle debug window")
     out("  |cffffd200/tenui debug clear|r           -- clear debug log")
     out("  |cffffd200/tenui debug pause|r           -- stop appending new lines + freeze display")
@@ -1901,6 +1920,10 @@ local function handler(msg)
         showHelp()
         return
     end
+    if cmd == "dev" then
+        showDevHelp()
+        return
+    end
 
     if cmd == "version" then
         out("v" .. tostring(ns.version))
@@ -2044,7 +2067,12 @@ local function handler(msg)
         return
     end
 
-    if cmd == "unlock" then
+    if cmd == "setup" then
+        if ns.SetupWizard then ns.SetupWizard:Open() end
+        return
+    end
+
+    if cmd == "unlock" or cmd == "edit" then
         if not ns.db then
             out("saved variables not ready")
             return
@@ -2335,15 +2363,49 @@ function TenUI_OnAddonCompartmentLeave(addon, menuButtonFrame)
     end
 end
 
+-- Native AddOns page: the switches players look for first, plus the way into the full window.
 ns:RegisterEvent("PLAYER_LOGIN", function()
-    if not (Settings and Settings.RegisterCanvasLayoutCategory) then return end
-    local panel = CreateFrame("Frame")
-    local button = ns.UI.CreateCompactButton(panel, "Open TenUI settings", function()
-        if InCombatLockdown() then return end
-        HideUIPanel(SettingsPanel)
-        ns.Options:Open()
-    end, 180)
-    button:SetPoint("TOPLEFT", 16, -20)
-    local category = Settings.RegisterCanvasLayoutCategory(panel, "TenUI")
+    if not (Settings and Settings.RegisterVerticalLayoutCategory) then return end
+    local category, layout = Settings.RegisterVerticalLayoutCategory("TenUI")
+
+    local function moduleFlag(key, label, tip, apply)
+        local setting = Settings.RegisterProxySetting(category, "TENUI_" .. key, Settings.VarType.Boolean, label, true,
+            function()
+                local m = ns:GetProfile().modules[key]
+                return not (m and m.enabled == false)
+            end,
+            function(v)
+                local mods = ns:GetProfile().modules
+                mods[key] = mods[key] or {}
+                mods[key].enabled = v
+                apply()
+            end)
+        Settings.CreateCheckbox(category, setting, tip)
+    end
+    moduleFlag("General", "Enable TenUI", "Show or hide the whole TenUI HUD.", function() ns:ApplyHUDEnabled() end)
+    moduleFlag("Minimap", "Minimap button", "Show the TenUI button on the minimap.", function()
+        if ns.MinimapButton and ns.MinimapButton.ApplyVisibility then ns.MinimapButton:ApplyVisibility() end
+    end)
+
+    local profile = Settings.RegisterProxySetting(category, "TENUI_Profile", Settings.VarType.String, "Profile", "Default",
+        function() return ns.db and ns.db.activeProfile or "Default" end,
+        function(v) ns:SetActiveProfile(v) end)
+    Settings.CreateDropdown(category, profile, function()
+        local list = Settings.CreateControlTextContainer()
+        for _, name in ipairs(ns:ListProfiles()) do list:Add(name, name) end
+        return list:GetData()
+    end, "Switch the active TenUI profile. Not available in combat.")
+
+    local function leaveTo(fn)
+        return function()
+            if InCombatLockdown() then return end
+            HideUIPanel(SettingsPanel)
+            fn()
+        end
+    end
+    layout:AddInitializer(CreateSettingsButtonInitializer("Edit Mode", "Move frames",
+        leaveTo(function() ns:UnlockAnchors() end), "Drag TenUI frames to new spots. Type /tenui lock when done.", true))
+    layout:AddInitializer(CreateSettingsButtonInitializer("All settings", "Open TenUI",
+        leaveTo(function() ns.Options:Open() end), "Open the full TenUI settings window.", true))
     Settings.RegisterAddOnCategory(category)
 end)

@@ -323,6 +323,7 @@ local function buildProfilesPage(sc)
     if ns._lastProfileBackup and ns._lastProfileBackup.name == ns:GetProfileKey() then
         children[#children + 1] = C.CreateButton(sc, "Undo Last Change to This Profile", function() ns:UndoProfileChange() end)
     end
+    children[#children + 1] = C.CreateButton(sc, "Run Quick Setup", function() ns.SetupWizard:Open() end)
 
     local function doRename()
         if InCombatLockdown() then

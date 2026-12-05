@@ -487,10 +487,34 @@ function Options:LayoutSettingsTabs(page, sc, children, names, starts, previewHe
     show(buttons[selected] and selected or names[1])
 end
 
+-- Addons that also restyle Blizzard's Cooldown Manager frames (two skins fight over the same icons).
+local CDM_RIVALS = {
+    CkraigCooldownManager = "Ckraig Cooldown Manager",
+    SentinelCDM = "Sentinel CDM",
+    BetterTrackedBars = "Better Tracked Bars",
+    EllesmereUICooldownManager = "EllesmereUI Cooldown Manager",
+    ElvUI = "ElvUI",
+}
+
+-- Loaded addons that also skin the CDM; the setup wizard shows the same list.
+function Options:GetCDMConflicts()
+    local found = {}
+    for addon, label in pairs(CDM_RIVALS) do
+        if C_AddOns.IsAddOnLoaded(addon) then found[#found + 1] = label end
+    end
+    table.sort(found)
+    return found
+end
+
 function Options:AddCooldownNotice(parent, rows)
     if C_CVar.GetCVarBool("cooldownViewerEnabled") == false then
         rows[#rows + 1] = ns.UI.CreateHelpText(parent,
             "Blizzard Cooldown Manager is off. Enable it in Options > Gameplay > Gameplay Enhancements to sync tracked spells and auras.")
+    end
+    local found = self:GetCDMConflicts()
+    if #found > 0 then
+        rows[#rows + 1] = ns.UI.CreateHelpText(parent, ("|cffffb347Also styling the Cooldown Manager: %s.|r "
+            .. "Turn off its cooldown or CDM-skin module so icons are not doubled or flicker."):format(table.concat(found, ", ")))
     end
 end
 
@@ -579,6 +603,9 @@ function Options:CreateCooldownStrip(header, offset, callbacks)
     local clear = C.CreateCompactButton(header, "Clear", function() selectVisible(false) end, 48)
     all:SetPoint("TOPLEFT", strip, "BOTTOMLEFT", 0, -2)
     clear:SetPoint("LEFT", all, "RIGHT", 4, 0)
+    local hint = C.Text(header, C.Fonts.small, C.Theme.color.textFaint, "Drag: reorder  ·  Right-click: settings  ·  Ctrl-click: select several"
+        .. (callbacks.remove and "  ·  Shift-right-click: remove" or ""))
+    hint:SetPoint("LEFT", clear, "RIGHT", 10, 0)
     return function(rows)
         currentRows = rows
         local width = strip:GetWidth()
@@ -889,6 +916,11 @@ local function getTooltipControl()
     p.modules.General.tooltipControl = p.modules.General.tooltipControl or {}
     return p.modules.General.tooltipControl
 end
+
+ns.SetupToggles = ns.SetupToggles or {}
+table.insert(ns.SetupToggles, { order = 6, label = "Tooltip IDs", tip = "Show spell and item IDs on tooltips.",
+    get = function() return getTooltipControl().enabled == true end,
+    set = function(v) getTooltipControl().enabled = v end })
 
 local function buildGeneralPage(sc)
     local C = ns.UI

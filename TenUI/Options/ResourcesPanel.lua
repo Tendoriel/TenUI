@@ -67,6 +67,18 @@ local function getActiveSpecColorEntry()
     return nil
 end
 
+ns.SetupToggles = ns.SetupToggles or {}
+table.insert(ns.SetupToggles, { order = 1, label = "Resource bars", tip = "Mana, rage, energy and your class resource for the current spec.",
+    get = function()
+        local entry = getActiveSpecColorEntry()
+        return not (entry and entry.primaryEnabled == false)
+    end,
+    set = function(v)
+        local entry = getActiveSpecColorEntry()
+        if entry then entry.primaryEnabled, entry.secondaryEnabled = v, v end
+        applyOptions()
+    end })
+
 local PREVIEW_FILL_PCT   = 65
 local PREVIEW_ANIM_PERIOD = 7
 local PREVIEW_TOP_PAD    = 24
@@ -603,6 +615,16 @@ local function buildEmbeddedPreview(block)
         sizeMock()
         layoutLines()
     end)
+
+    UI.LinkPreview(primHolder, "resources", "Primary Bar Color")
+    if primBar.frame.rightText then UI.LinkPreview(primBar.frame.rightText, "resources", "Primary Font") end
+    if secHolder then UI.LinkPreview(secHolder, "resources", "Secondary Color") end
+    if secCountFS then UI.LinkPreview(secCountFS, "resources", "Secondary Text Font") end
+    if secBarWidget and secBarWidget.frame.rightText then UI.LinkPreview(secBarWidget.frame.rightText, "resources", "Secondary Text Font") end
+    for i = 1, #lines do
+        UI.LinkPreview(lines[i].tex, "resources", "Threshold Lines (ability cost)")
+        UI.LinkPreview(lines[i].text, "resources", "Threshold Lines (ability cost)")
+    end
 
     block:SetHeight(UI.Theme.spacing.previewH)
     restyle()

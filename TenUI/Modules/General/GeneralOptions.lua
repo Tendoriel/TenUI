@@ -111,6 +111,14 @@ local function getTR()
     return g.talentReminder
 end
 
+ns.SetupToggles = ns.SetupToggles or {}
+table.insert(ns.SetupToggles, { order = 4, label = "Combat alerts", tip = "Text alert when you enter or leave combat.",
+    get = function() return getCA().enabled == true end,
+    set = function(v) getCA().enabled = v applyCA() end })
+table.insert(ns.SetupToggles, { order = 5, label = "Talent reminder", tip = "Warns when your talents do not match the build saved for a dungeon or raid.",
+    get = function() return getTR().enabled == true end,
+    set = function(v) getTR().enabled = v end })
+
 local QOL_TABS = {
     { key = "combatAlerts",   label = "Combat Alerts" },
     { key = "stealth",        label = "Stealth" },

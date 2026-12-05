@@ -58,6 +58,7 @@ Modules\DragonRiding.lua
 
 Options\Skin.lua
 Options\UIControls.lua
+Options\Tips.lua
 Options\SearchCatalog.lua
 Options\SettingsSearch.lua
 Options\Options.lua
@@ -71,6 +72,7 @@ Options\ResourcesPanel.lua
 Options\CastBarPanel.lua
 Options\DragonRidingPanel.lua
 Options\InformationPanel.lua
+Options\SetupWizard.lua
 
 Modules\General\Drag.lua
 Modules\General\CombatAlerts.lua

@@ -387,8 +387,9 @@ function Bars:GetCurrentScopeKey()
     end
     if type(class) ~= "string" or class == "" then class = "UNKNOWN" end
     local specID
-    if GetSpecialization then
-        local ok, s = pcall(GetSpecialization)
+    local getSpec = C_SpecializationInfo and C_SpecializationInfo.GetSpecialization or GetSpecialization
+    if getSpec then
+        local ok, s = pcall(getSpec)
         if ok then specID = s end
     end
     if type(specID) == "number" and specID > 0 then
@@ -709,6 +710,12 @@ local function dedupForRow(rowName, entries)
         end
     end
     return out
+end
+
+function CDM:GetStarterSpells(rowName)
+    if not CDM_CATEGORIES[rowName] or InCombatLockdown()
+        or (C_Secrets and C_Secrets.ShouldAurasBeSecret and C_Secrets.ShouldAurasBeSecret()) then return {} end
+    return scanCDMRow(rowName, false)
 end
 
 function CDM:ScanRow(rowName)

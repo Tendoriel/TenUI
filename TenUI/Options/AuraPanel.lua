@@ -854,11 +854,14 @@ local function buildAuraSettingsPage(sc)
         children[#children + 1] = C.CreateSlider(sc, "Maximum stacks", 2, 999, 1,
             function() return tonumber((getGlow("maxStacks") or {}).threshold) or 5 end,
             function(v) setGlow("maxStacks", "threshold", v) end, 5)
-        children[#children + 1] = C.CreateDropdownLikeList(sc, "Stack animation", {
+        local stackStyles = {
             { key = "pulse", label = "Pulse" }, { key = "fast", label = "Fast pulse" },
             { key = "steady", label = "Steady outline" },
-        }, function() return (getGlow("maxStacks") or {}).style or "pulse" end,
-           function(v) setGlow("maxStacks", "style", v) end)
+        }
+        for _, choice in ipairs(ns.Glow:GetStyleChoices(nil, true)) do stackStyles[#stackStyles + 1] = choice end
+        children[#children + 1] = C.CreateDropdownLikeList(sc, "Stack animation", stackStyles,
+            function() return (getGlow("maxStacks") or {}).style or "pulse" end,
+            function(v) setGlow("maxStacks", "style", v) end)
         addGlowColor("Stack glow color", "maxStacks", {1, .65, .12, 1})
     end
 
@@ -891,6 +894,12 @@ local function buildAuraSettingsPage(sc)
     texture:SetAllPoints(icon)
     texture:SetTexture(C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(spellID) or 134400)
     texture:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    if stackIcon then
+        local count = icon:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+        count:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 1, -1)
+        count:SetText("3")
+        C.LinkPreview(count, "aura_settings", "Maximum stacks")
+    end
     preview:HookScript("OnHide", function() ns.Glow:ClearAll(icon) end)
 
     local previous, stackSample
@@ -915,9 +924,11 @@ local function buildAuraSettingsPage(sc)
                     UIErrorsFrame:AddMessage("Enable Glow Effects to preview this style.")
                     return
                 end
-                stackSample = stackSample or ns.TrackedAuras:CreateStackGlow(icon)
-                ns.TrackedAuras:SetStackGlow(stackSample, settings or {})
-                return
+                if not glow:GetStyleRenderer(settings and settings.style) then
+                    stackSample = stackSample or ns.TrackedAuras:CreateStackGlow(icon)
+                    ns.TrackedAuras:SetStackGlow(stackSample, settings or {})
+                    return
+                end
             end
             local style = settings and settings.style
             if effect.kind == "lowTimeGlow" then style = style or "solid" end

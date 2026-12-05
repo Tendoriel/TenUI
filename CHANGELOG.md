@@ -4,7 +4,12 @@
 
 For WoW Retail Midnight 12.1.7 (Interface 120107).
 
-- Switched settings labels and controls to Alegreya Sans. Cooldown Manager now fits inside the existing sidebar with room for the selection marker. Section headings retain Spectral.
+- Replaced all ten TenUI status-bar textures with elemental designs. Existing texture selections and bar colors carry over.
+- Quick Setup opens once per character and waits until combat ends when needed. Run it again with `/tenui setup`.
+- The wizard opens TenUI's Cooldowns, Tracked Icons and Tracked Bars editors. Close settings to return to the same step.
+- Preview a starter HUD for the active specialization and role, then add learned abilities and tracked auras. The preset preserves existing rows, custom aura assignments and hidden entries.
+- Replaced the Look step with aura display switches and a profile shortcut. Corrected the wizard logo proportions.
+- Settings use Source Sans 3 for labels and Inter for headings. Cooldown Manager fits inside the existing sidebar with room for the selection marker.
 - Fixed the window scale readout truncating values such as 100% between the minus and plus buttons. The full percentage stays centered from 60% through 150%.
 - The Cooldown Manager scan status no longer ends in an ellipsis. It shows the candidate count and the last scan on one line, and the full scanner log stays on the Information page.
 
