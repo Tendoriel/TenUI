@@ -5,10 +5,10 @@ local col = UI.Theme.color
 local Wizard = {}
 ns.SetupWizard = Wizard
 
-local W, H, RAIL_W = 700, 440, 176
-local CONTENT_W = W - RAIL_W - 48
+local W, H, RAIL_W = 820, 540, 200
+local CONTENT_W = W - RAIL_W - 56
 local titleFont = CreateFont("TenUI_FontWizardTitle")
-titleFont:SetFont(UI.Theme.font.semibold, 20, "")
+titleFont:SetFont(UI.Theme.font.semibold, 22, "")
 titleFont:SetShadowOffset(1, -1)
 titleFont:SetShadowColor(0, 0, 0, .85)
 
@@ -177,20 +177,109 @@ local function openSettings(key)
     frame:Hide()
 end
 
-steps[1] = { title = "Cooldown Manager", build = function(page)
-    local intro = para(page, "Choose a TenUI list to edit. Close settings to return here.", page.head, 10)
-    local prev = intro
-    for _, item in ipairs({{"Cooldowns", "cdmbars"}, {"Tracked Icons", "TrackedIcon"}, {"Tracked Bars", "TrackedBars"}}) do
-        local key = item[2]
-        local button = UI.CreateCompactButton(page, item[1], function() openSettings(key) end, 174)
-        button:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, -10)
-        prev = button
-    end
-end }
+local function layoutManager()
+    local settings = CooldownViewerSettings
+    local manager = settings and settings.GetLayoutManager and settings:GetLayoutManager()
+    if manager and manager:IsLoaded() then return manager end
+end
 
-steps[2] = { title = "Spec preset", build = function(page)
+-- Blizzard tags each saved layout with classID * 10 + specialization index.
+local function specTag()
+    local _, _, classID = UnitClass("player")
+    local api = C_SpecializationInfo or {}
+    local index = (api.GetSpecialization or GetSpecialization)()
+    return classID and index and classID * 10 + index
+end
+
+-- Layouts the player saved or imported (their own, a guide's string, an installer such as Naowh's).
+local function fillLayouts(values)
+    wipe(values)
+    local manager, tag = layoutManager(), specTag()
+    local className = UnitClass("player")
+    local _, specName = activeSpec()
+    local seen = {}
+    for id, layout in pairs(manager and manager.layouts or {}) do
+        if layout.classAndSpecTag == tag then
+            -- Show "Class Spec" instead of whatever source prefix the layout was saved with.
+            local label = layout.layoutName or layout.name or ("Layout " .. id)
+            if specName and label:find(specName, 1, true) then label = className .. " " .. specName end
+            if seen[label] then label = label .. " #" .. id end
+            seen[label] = true
+            values[#values + 1] = { key = id, label = label }
+        end
+    end
+    table.sort(values, function(a, b) return a.key < b.key end)
+    if #values == 0 then
+        values[1] = { key = "none", label = manager and "Blizzard default" or "Cooldown Manager is off" }
+    end
+end
+
+local function importLayout(text)
+    text = strtrim(text or "")
+    if InCombatLockdown() then return err("import layouts out of combat.") end
+    local manager = layoutManager()
+    if not manager then return err("turn on the Cooldown Manager first.") end
+    if text == "" then return err("paste a Cooldown Manager layout string first.") end
+    local ok, ids = pcall(manager.CreateLayoutsFromSerializedData, manager, text)
+    if not ok or type(ids) ~= "table" or #ids == 0 then return err("this is not a Cooldown Manager layout string.") end
+    local tag = specTag()
+    for _, id in ipairs(ids) do
+        if manager.layouts[id] and manager.layouts[id].classAndSpecTag == tag then
+            manager:SetActiveLayoutByID(id)
+            break
+        end
+    end
+    manager:SaveLayouts()
+    return #ids
+end
+
+steps[1] = { title = "Spec preset", build = function(page)
     local spec = para(page, "", page.head, 12, UI.Fonts.title, col.textBright)
-    local list = para(page, "", spec, 10)
+    local intro = para(page, "Start from a Cooldown Manager layout saved for this spec, or paste one. "
+        .. "TenUI builds a starter HUD from it; fine-tune it in the next step.", spec, 6)
+    local layoutValues = {}
+    local layout = UI.CreateDropdownLikeList(page, "Cooldown Manager layout", layoutValues, function()
+        local manager = layoutManager()
+        return manager and manager:GetActiveLayoutID() or layoutValues[1].key
+    end, function(id)
+        local manager = layoutManager()
+        if id == "none" or not manager then return end
+        if InCombatLockdown() then return err("change layouts out of combat.") end
+        manager:SetActiveLayoutByID(id)
+        manager:SaveLayouts()
+        C_Timer.After(.2, function() if current == 1 and frame:IsShown() then page.Refresh() end end)
+    end)
+    layout:SetWidth(CONTENT_W)
+    layout:SetPoint("TOPLEFT", intro, "BOTTOMLEFT", 0, -12)
+    layout.btn:SetWidth(CONTENT_W - 210)
+    layout.label:SetPoint("RIGHT", layout, "RIGHT", -(CONTENT_W - 196), 0)
+    local paste = CreateFrame("EditBox", nil, page)
+    paste:SetAutoFocus(false)
+    paste:SetSize(CONTENT_W - 136, 24)
+    paste:SetPoint("TOPLEFT", layout, "BOTTOMLEFT", 0, -8)
+    paste:SetFontObject(UI.Fonts.value)
+    paste:SetTextColor(unpack(col.textBright))
+    paste:SetTextInsets(8, 8, 0, 0)
+    UI.Rect(paste, "BACKGROUND", col.input):SetAllPoints()
+    UI.Border(paste, col.lineSoft)
+    local hint = UI.Text(paste, UI.Fonts.value, col.textFaint, "Paste a layout string to import it")
+    hint:SetPoint("LEFT", 8, 0)
+    paste:SetScript("OnTextChanged", function(self) hint:SetShown(self:GetText() == "") end)
+    paste:SetScript("OnEscapePressed", paste.ClearFocus)
+    local function runImport()
+        local count = importLayout(paste:GetText())
+        if not count then return end
+        paste:SetText("")
+        paste:ClearFocus()
+        page.Refresh()
+        page.imported:SetText(("Imported %d layout%s."):format(count, count == 1 and "" or "s"))
+    end
+    paste:SetScript("OnEnterPressed", runImport)
+    local import = UI.CreateCompactButton(page, "Import layout", runImport, 128)
+    import:SetPoint("LEFT", paste, "RIGHT", 8, 0)
+    page.imported = para(page, "", paste, 6, UI.Fonts.small)
+    local heading = para(page, "STARTER HUD", page.imported, 14, UI.Fonts.section, col.accent)
+    local list = para(page, "", heading, 8)
     local result
     local selectedSpec, selectedRole, selectedProfile, plan
     local apply
@@ -213,6 +302,8 @@ steps[2] = { title = "Spec preset", build = function(page)
         local id, name, _, _, roleKey = activeSpec()
         local role = ROLE[roleKey]
         selectedSpec, selectedRole, selectedProfile, plan = id, role, ns:GetProfile(), nil
+        fillLayouts(layoutValues)
+        layout.Refresh()
         result:SetText("")
         apply:Disable()
         spec:SetText(role and (name .. "  /  " .. role.label) or "Choose an in-game specialization first.")
@@ -232,6 +323,33 @@ steps[2] = { title = "Spec preset", build = function(page)
         end
         list:SetText(table.concat(lines, "\n\n"))
         if count > 0 then apply:Enable() end
+    end
+end }
+
+steps[2] = { title = "Cooldown Manager", build = function(page)
+    local status = para(page, "", page.head, 10)
+    local enable = UI.CreatePrimaryButton(page, "Turn on Cooldown Manager", function()
+        if InCombatLockdown() then return err("turn it on out of combat.") end
+        C_CVar.SetCVar("cooldownViewerEnabled", "1")
+        page.Refresh()
+    end, 210)
+    enable:SetPoint("TOPLEFT", status, "BOTTOMLEFT", 0, -10)
+    local intro = para(page, "Fine-tune the preset in TenUI's lists. Close settings to return here.", status, 14)
+    local prev = intro
+    for n, item in ipairs({{"Cooldowns", "cdmbars"}, {"Tracked Icons", "TrackedIcon"}, {"Tracked Bars", "TrackedBars"}}) do
+        local key = item[2]
+        local button = UI.CreateCompactButton(page, item[1], function() openSettings(key) end, 150)
+        if n == 1 then button:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, -12)
+        else button:SetPoint("LEFT", prev, "RIGHT", 8, 0) end
+        prev = button
+    end
+    page.Refresh = function()
+        local on = C_CVar.GetCVarBool("cooldownViewerEnabled") ~= false
+        status:SetText(on and "Blizzard's Cooldown Manager is on. TenUI styles its cooldowns, buffs and bars."
+            or "Blizzard's Cooldown Manager is off. TenUI needs it to show cooldowns and tracked auras.")
+        enable:SetShown(not on)
+        intro:ClearAllPoints()
+        intro:SetPoint("TOPLEFT", on and status or enable, "BOTTOMLEFT", 0, -14)
     end
 end }
 
@@ -318,15 +436,15 @@ local function build()
     local logo = rail:CreateTexture(nil, "ARTWORK")
     logo:SetTexture(UI.Theme.texture.logo)
     logo:SetSize(110, 27.5)
-    logo:SetPoint("TOPLEFT", 16, -18)
+    logo:SetPoint("TOPLEFT", 20, -22)
     local name = UI.Text(rail, UI.Fonts.header, col.textBright, "Quick setup")
     name:SetPoint("TOPLEFT", logo, "BOTTOMLEFT", 0, -5)
     for i, step in ipairs(steps) do
         local row = CreateFrame("Button", nil, rail)
-        row:SetSize(RAIL_W - 28, 26)
-        row:SetPoint("TOPLEFT", 16, -82 - (i - 1) * 40)
+        row:SetSize(RAIL_W - 36, 28)
+        row:SetPoint("TOPLEFT", 20, -100 - (i - 1) * 46)
         local num = CreateFrame("Frame", nil, row)
-        num:SetSize(22, 22)
+        num:SetSize(24, 24)
         num:SetPoint("LEFT")
         local fill = UI.Rect(num, "BACKGROUND", col.input)
         fill:SetAllPoints()
@@ -337,7 +455,7 @@ local function build()
         label:SetPoint("LEFT", num, "RIGHT", 10, 0)
         if i < #steps then
             local link = UI.Rect(rail, "BORDER", col.lineFaint)
-            link:SetSize(1, 18)
+            link:SetSize(1, 24)
             link:SetPoint("TOP", num, "BOTTOM", 0, 0)
         end
         function row.Paint(kind)
@@ -358,17 +476,17 @@ local function build()
     right:SetPoint("BOTTOMRIGHT")
     UI.Scrim(right, .50, .30)
     content = CreateFrame("Frame", nil, right)
-    content:SetPoint("TOPLEFT", 24, -24)
-    content:SetPoint("BOTTOMRIGHT", -24, 60)
+    content:SetPoint("TOPLEFT", 28, -28)
+    content:SetPoint("BOTTOMRIGHT", -28, 64)
 
     UI.CreateCloseButton(frame, close):SetPoint("TOPRIGHT", -10, -10)
     nextBtn = UI.CreatePrimaryButton(frame, "Next", function()
         if current == #steps then close() else show(current + 1) end
     end, 110)
-    nextBtn:SetPoint("BOTTOMRIGHT", -24, 18)
+    nextBtn:SetPoint("BOTTOMRIGHT", -28, 20)
     backBtn = UI.CreateCompactButton(frame, "Back", function() show(current - 1) end, 90)
     backBtn:SetPoint("RIGHT", nextBtn, "LEFT", -8, 0)
-    UI.CreateCompactButton(frame, "Skip setup", close, 100):SetPoint("BOTTOMLEFT", RAIL_W + 24, 18)
+    UI.CreateCompactButton(frame, "Skip setup", close, 100):SetPoint("BOTTOMLEFT", RAIL_W + 28, 20)
 end
 
 function Wizard:Open()
@@ -392,11 +510,11 @@ ns:RegisterEvent("PLAYER_ENTERING_WORLD", firstRun)
 ns:RegisterEvent("PLAYER_REGEN_ENABLED", firstRun)
 local refreshPending = false
 local function refreshPreset()
-    if refreshPending or not (frame and frame:IsShown() and current == 2) then return end
+    if refreshPending or not (frame and frame:IsShown() and current == 1) then return end
     refreshPending = true
     C_Timer.After(0, function()
         refreshPending = false
-        if frame:IsShown() and current == 2 then pages[2].Refresh() end
+        if frame:IsShown() and current == 1 then pages[1].Refresh() end
     end)
 end
 ns:RegisterEvent("PLAYER_SPECIALIZATION_CHANGED", refreshPreset)

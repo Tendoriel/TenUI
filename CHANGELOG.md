@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.7.3] - 2026-12-05
+
+For WoW Retail Midnight 12.1.7 (Interface 120107).
+
+- Quick Setup starts from a spec preset. Step 1 lists the Cooldown Manager layouts saved for your current specialization, including ones added by other installers, and switches to the one you pick. Paste a layout string to import it. TenUI builds the starter HUD from that layout.
+- Layouts are named by class and specialization only, for example "Demon Hunter Devourer".
+- The Cooldown Manager step now comes second, after the preset. It turns the Cooldown Manager on with one click and opens TenUI's Cooldowns, Tracked Icons and Tracked Bars lists for fine-tuning.
+- The Quick Setup window is larger, with more room around the steps, lists and buttons.
+- The settings artwork stays visible behind the controls. The backdrop is lighter, and section cards fade from dark behind the labels to clear behind the controls, so text stays readable.
+- Switching or importing a layout is blocked in combat with a short message.
+
 ## [0.7.2] - 2026-12-05
 
 For WoW Retail Midnight 12.1.7 (Interface 120107).

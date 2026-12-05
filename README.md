@@ -2,9 +2,9 @@
 
 A clean, combat-focused HUD for World of Warcraft: cooldowns, auras, resources, cast bar and trinkets in one configurable package.
 
-TenUI 0.7.2 targets WoW Retail Midnight 12.1.7 (Interface 120107). See the [changelog](CHANGELOG.md) for version history.
+TenUI 0.7.3 targets WoW Retail Midnight 12.1.7 (Interface 120107). See the [changelog](CHANGELOG.md) for version history.
 
-Quick Setup opens on the first login for each character. Use `/tenui setup` to reopen it, preview a starter HUD for your current specialization, or edit TenUI's cooldown and aura lists.
+Quick Setup opens on the first login for each character. It starts from a Cooldown Manager layout saved for your specialization, or one you paste in, builds a starter HUD from it, then lets you fine-tune TenUI's cooldown and aura lists. Use `/tenui setup` to reopen it.
 
 [![Website](https://img.shields.io/badge/Website-tenuiaddon.com-08979c?style=flat)](https://tenuiaddon.com/) [![CurseForge](https://img.shields.io/badge/Download-CurseForge-F16436?style=flat)](https://www.curseforge.com/wow/addons/tenui) [![GitHub Releases](https://img.shields.io/badge/GitHub-Releases-181717?style=flat)](https://github.com/Tendoriel/TenUI/releases) [![WoW](https://img.shields.io/badge/WoW-12.1.7-blue?style=flat)](https://github.com/Tendoriel/TenUI) [![License](https://img.shields.io/badge/License-MIT-green?style=flat)](https://github.com/Tendoriel/TenUI/blob/main/LICENSE) [![Issues](https://img.shields.io/badge/Report-Issues-orange?style=flat)](https://github.com/Tendoriel/TenUI/issues)
 
@@ -14,13 +14,17 @@ Quick Setup opens on the first login for each character. Use `/tenui setup` to r
 |:---:|:---:|
 | ![Main HUD in combat: cooldown rows, tracked auras and resource bar](.github/media/hud-combat.png) | ![HUD with the player cast bar active alongside cooldown and aura rows](.github/media/hud-cast-meta.png) |
 
-Options window, Resources page:
+Quick Setup:
 
-![Options window showing the Resources configuration page](.github/media/options-resources.png)
+![Quick Setup: spec preset, Cooldown Manager, modules, tracking and placement steps](.github/media/quick-setup.gif)
 
-Cooldown Manager settings in an earlier release:
+Resources page. Click any part of the preview to jump to its setting:
 
-![Options window showing the CDM Bars page and tracked spell list](.github/media/options-cdm-bars.png)
+![Options window on the Resources page, with the preview tooltip pointing to Secondary Text Font](.github/media/options-resources.png)
+
+Cooldown Manager page:
+
+![Options window on the Cooldown Manager page with the Essential cooldown row and candidate list](.github/media/options-cdm-bars.png)
 
 ## Features
 

@@ -269,7 +269,7 @@ function Options:_BuildWindow()
     f.contentArea = contentArea
     -- Darkest behind the labels on the left, lighter toward the controls so the
     -- figure on the right still shows; the sidebar stays light for the left figure.
-    UI.Scrim(contentArea, .58, .30)
+    UI.Scrim(contentArea, .40, .14)
     UI.Scrim(sidebar, .18, .18)
 
     local footer = UI.CreateFooter(f, "TenUI v" .. tostring(ns.version or "0.1.0") .. "  |  /tenui help for commands", { height = FOOTER_H })

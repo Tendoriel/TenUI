@@ -1260,8 +1260,10 @@ function UI.LayoutVertical(parent, children, spacing, startY)
             cardCount = cardCount + 1
             card = cards[cardCount]
             if not card then
+                -- Dark under the labels, thin toward the controls (they have their own fills), so the art shows through.
                 card = parent:CreateTexture(nil, "BACKGROUND", nil, -7)
-                card:SetColorTexture(.043, .033, .085, .67)
+                card:SetColorTexture(1, 1, 1, 1)
+                card:SetGradient("HORIZONTAL", CreateColor(.043, .033, .085, .62), CreateColor(.043, .033, .085, .22))
                 cards[cardCount] = card
             end
             cardTop = y + 2

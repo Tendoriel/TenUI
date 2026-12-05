@@ -6,19 +6,23 @@ local function widget()
     return setmetatable({}, {__index = widgets})
 end
 setmetatable(widgets, {__index = function(_, key)
-    if key:match("^Set") or key:match("^Enable") or key:match("^Register") then return noop end
+    if key:match("^Set") or key:match("^Enable") or key:match("^Register") or key:match("^Clear") then return noop end
 end})
 function widgets:SetScript(k, fn) self[k] = fn end
 widgets.HookScript = widgets.SetScript
 function widgets:SetText(text) self.text = text end
 function widgets:CreateTexture() return widget() end
 function widgets:Show() self.visible = true end
+function widgets:GetText() return self.text end
 function widgets:Hide() self.visible = false; if self.OnHide then self:OnHide() end end
 function widgets:IsShown() return self.visible end
 function widgets:Disable() self.disabled = true end
 function widgets:Enable() self.disabled = false end
-function CreateFrame(_, name)
+local editBox
+UIErrorsFrame = {AddMessage = noop}
+function CreateFrame(kind, name)
     local w = widget()
+    if kind == "EditBox" then editBox = w end
     if name then frames[name] = w end
     return w
 end
@@ -26,6 +30,21 @@ CreateFont, UIParent, UISpecialFrames, tinsert = widget, widget(), {}, table.ins
 local combat = true
 C_Timer = {After = function(_,fn) fn() end}
 InCombatLockdown = function() return combat end
+wipe = function(t) for k in pairs(t) do t[k] = nil end end
+strtrim = function(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
+UnitClass = function() return "Warlock", "WARLOCK", 9 end
+local cvar = true
+C_CVar = { GetCVarBool = function() return cvar end, SetCVar = function(_, v) cvar = v == "1" end }
+local layouts, active, saved = {[2]={layoutName="Naowh - Warlock Demonology",classAndSpecTag=91},[3]={layoutName="Other spec",classAndSpecTag=92}}, 2, 0
+local manager = {layouts=layouts, IsLoaded=function() return true end, GetActiveLayoutID=function() return active end,
+    SetActiveLayoutByID=function(_, id) active = id end, SaveLayouts=function() saved = saved + 1 end,
+    CreateLayoutsFromSerializedData=function(_, text)
+        assert(text == "good", "bad layout string")
+        layouts[5] = {layoutName="Imported", classAndSpecTag=91}
+        return {5}
+    end}
+CooldownViewerSettings = { GetLayoutManager = function() return manager end }
+local dropdown
 C_Spell = { GetSpellName = function(id) return "Spell " .. id end }
 local spec = {266, "Demonology", "", 1, "DAMAGER"}
 C_SpecializationInfo = { GetSpecialization = function() return 1 end, GetSpecializationInfo = function() return unpack(spec) end }
@@ -37,9 +56,10 @@ local function button(_, title, fn)
     w.label=widget(); w.click=fn; buttons[title]=w
     return w
 end
-ns.UI = {Theme={font={},color={textFaint={},accent={},text={},lineSoft={},violet={},selected={},input={},lineFaint={}},texture={}},
+ns.UI = {Theme={font={},color={textFaint={},textBright={},textDim={},accent={},text={},lineSoft={},violet={},selected={},input={},lineFaint={}},texture={}},
     Fonts={}, SkinWindow=noop, Scrim=noop, Rect=widget, Text=widget, Border=function() return {SetColor=noop} end,
-    CreateCompactButton=button, CreatePrimaryButton=button, CreateCloseButton=widget}
+    CreateCompactButton=button, CreatePrimaryButton=button, CreateCloseButton=widget,
+    CreateDropdownLikeList=function(_, _, values, get, set) dropdown = widget(); dropdown.btn = widget(); dropdown.label = widget(); dropdown.values, dropdown.get, dropdown.set = values, get, set; dropdown.Refresh = noop; return dropdown end}
 function ns:RegisterEvent(k,fn)
     local prior=handlers[k]
     handlers[k]=function(...) if prior then prior(...) end; fn(...) end
@@ -70,19 +90,26 @@ combat=false
 handlers.PLAYER_REGEN_ENABLED()
 local wizard=frames.TenUISetupWizard
 assert(wizard:IsShown() and ns.charDb.setupSeen)
-buttons["Tracked Icons"].click()
-assert(page=="TrackedIcon" and not wizard:IsShown())
-TenUIOptionsFrame:Hide()
-assert(wizard:IsShown())
-buttons.Cooldowns.click();assert(page=="cdmbars"); TenUIOptionsFrame:Hide()
-buttons.Next.click()
+assert(#dropdown.values==1 and dropdown.values[1].label=="Warlock Demonology" and dropdown.get()==2)
+editBox.text="not a layout";buttons["Import layout"].click();assert(not layouts[5] and active==2)
+editBox.text="  good ";buttons["Import layout"].click()
+assert(active==5 and saved==1 and editBox.text=="" and #dropdown.values==2)
+dropdown.set(2);assert(active==2 and saved==2)
 assert(#rows.EssentialCooldowns.displayed==0 and backups==0)
 buttons["Add to my HUD"].click()
 assert(rows.EssentialCooldowns.displayed[1].id==265187)
 assert(#rows.EssentialCooldowns.displayed==2 and #rows.UtilityCooldowns.displayed==0)
 assert(profile.auras["cdm:8"].enabled==false and profile.auras["cdm:9"].displayTarget=="bar")
 assert(profile.auras["cdm:10"].displayTarget=="icon" and profile.auras["cdm:10"].glow.pandemic.mode=="on")
-buttons.Back.click();buttons.Next.click();buttons["Add to my HUD"].click()
+buttons.Next.click()
+buttons["Tracked Icons"].click()
+assert(page=="TrackedIcon" and not wizard:IsShown())
+TenUIOptionsFrame:Hide()
+assert(wizard:IsShown())
+buttons.Cooldowns.click();assert(page=="cdmbars"); TenUIOptionsFrame:Hide()
+cvar=false;buttons.Back.click();buttons.Next.click();assert(buttons["Turn on Cooldown Manager"].visible ~= false)
+buttons["Turn on Cooldown Manager"].click();assert(cvar)
+buttons.Back.click();buttons["Add to my HUD"].click()
 assert(#rows.EssentialCooldowns.displayed==2 and backups==1)
 spec={73,"Protection","",1,"TANK"}
 handlers.PLAYER_SPECIALIZATION_CHANGED()
@@ -92,4 +119,4 @@ buttons["Add to my HUD"].click();assert(rows.EssentialCooldowns.displayed[4].id=
 spec={};handlers.PLAYER_SPECIALIZATION_CHANGED();assert(buttons["Add to my HUD"].disabled)
 buttons["Skip setup"].click();handlers.PLAYER_ENTERING_WORLD();assert(not wizard:IsShown())
 ns.charDb={};handlers.PLAYER_ENTERING_WORLD();assert(wizard:IsShown())
-print("PASS Quick Setup: per-character login, combat deferral, TenUI navigation, spec presets, additive application and hidden auras")
+print("PASS Quick Setup: per-character login, combat deferral, CDM layout picker and import, TenUI navigation, spec presets, additive application and hidden auras")
