@@ -244,6 +244,15 @@ local function resolveSecondaryColor(profile)
     return nil
 end
 
+-- Bar textures follow the spec like colors; the shared texture is the fallback.
+local function resolveTexture(profile, which)
+    local entry = getActiveSpecColors(profile)
+    local tex = entry and entry[which .. "Texture"]
+    if tex ~= nil then return tex end
+    local block = profile and profile[which]
+    return type(block) == "table" and block.texture or nil
+end
+
 -- Per-spec color of one secondary point (combo point, shard, charge, stack), else fallback.
 local function resolvePointColor(profile, index, fallback)
     local entry = getActiveSpecColors(profile)
@@ -438,7 +447,7 @@ local function primary_BuildWidget()
         border      = true,
         leftText    = false,
         rightText   = sp.showText ~= false,
-        texture     = sp.texture,
+        texture     = resolveTexture(Primary.profileRef, "primary") or sp.texture,
         font        = resolveFontKey(sp.font),
         fontSize    = sp.fontSize or 12,
         fontFlags   = sp.fontFlags or "OUTLINE",
@@ -1694,7 +1703,7 @@ end
 
 local function secondary_ResolveTexture()
     local sp = Secondary.selfProfile or {}
-    local key = sp.texture
+    local key = resolveTexture(Secondary.profileRef, "secondary") or sp.texture
     if ns.Widgets and ns.Widgets.resolveMedia then
         return ns.Widgets.resolveMedia("statusbar", key, ns.Widgets.DEFAULT_STATUSBAR)
     end
@@ -3059,6 +3068,7 @@ local Display = {
     resolvePrimaryColor    = resolvePrimaryColor,
     resolveSecondaryColor  = resolveSecondaryColor,
     resolvePointColor      = resolvePointColor,
+    resolveTexture         = resolveTexture,
     resolveRuneColors      = resolveRuneColors,
     getManaColor           = getManaColor,
     resolvePrimaryEnabled    = resolvePrimaryEnabled,

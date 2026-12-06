@@ -304,8 +304,9 @@ function Resources:ApplyOptions()
         Primary.selfProfile = sp
         Primary.desc = nil
         primary_Rebuild()
-        if sp.texture and Primary.bar.SetTexture then
-            Primary.bar:SetTexture(sp.texture)
+        local tex = Display and Display.resolveTexture and Display.resolveTexture(profile, "primary") or sp.texture
+        if Primary.bar.SetTexture then
+            Primary.bar:SetTexture(tex)
         end
         if Primary.bar.SetBackground
            and (sp.showBackground ~= nil or type(sp.bgColor) == "table") then

@@ -42,7 +42,8 @@ function EbonMight.Update(profile, preview, alpha)
 
     local widgets = ns.Widgets
     local primary = profile.primary or {}
-    local texture = widgets.resolveMedia("statusbar", primary.texture, widgets.DEFAULT_STATUSBAR)
+    local D = ns.Resources_Display
+    local texture = widgets.resolveMedia("statusbar", D and D.resolveTexture(profile, "primary") or primary.texture, widgets.DEFAULT_STATUSBAR)
     local font = widgets.resolveMedia("font", primary.font, widgets.DEFAULT_FONT)
     local fontSize = primary.fontSize or 12
     local flags = primary.fontFlags or "OUTLINE"
