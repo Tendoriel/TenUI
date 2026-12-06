@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.7.5] - 2026-12-06
+
+For WoW Retail Midnight 12.1.7 (Interface 120107).
+
+- Quick Setup is reworked, and every step now shows a preview of what it changes.
+- Step 1 adds your spec preset with one button. A small preview shows the icons for each row it fills, and icons already on your HUD are dimmed. The layout picker and the import box are gone.
+- Adding the preset turns Blizzard's Cooldown Manager on and keeps its Essential, Utility, Tracked Buffs and Tracked Bars frames hidden, so you no longer have to set them to Hidden in Edit Mode. Edit Mode still shows them while you move frames. The Cooldowns pages have a "Hide Blizzard's Cooldown Manager frames" switch to turn this off.
+- New steps: Class Reminders, Resource bar (cast prediction on the primary and secondary bars, threshold recolor, ability cost marks) and Skyriding. Each step shows a live preview and has a More settings button.
+- Removed the Cooldown Manager, Modules and Tracking steps. Change those in /tenui.
+- The Resources preview now shows cast prediction: red where a cast spends power, green where it generates power.
+- Fixed tracked icon borders and glows covering the stack count. Stacks and timers now draw on top.
+- Fixed resource bar textures changing on every character and specialization. The primary and secondary textures are now saved per specialization, like the bar colors. Use a character profile to keep everything else separate per character.
+
 ## [0.7.4] - 2026-12-05
 
 For WoW Retail Midnight 12.1.7 (Interface 120107).

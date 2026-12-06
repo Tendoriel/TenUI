@@ -2,7 +2,7 @@
 
 A clean, combat-focused HUD for World of Warcraft: cooldowns, auras, resources, cast bar and trinkets in one configurable package.
 
-TenUI 0.7.4 targets WoW Retail Midnight 12.1.7 (Interface 120107). See the [changelog](CHANGELOG.md) for version history.
+TenUI 0.7.5 targets WoW Retail Midnight 12.1.7 (Interface 120107). See the [changelog](CHANGELOG.md) for version history.
 
 Quick Setup opens on the first login for each character. It starts from a Cooldown Manager layout saved for your specialization, or one you paste in, builds a starter HUD from it with TenUI's preset for your specialization (main, defensive and utility cooldowns plus key buffs), then lets you fine-tune TenUI's cooldown and aura lists. Use `/tenui setup` to reopen it.
 
