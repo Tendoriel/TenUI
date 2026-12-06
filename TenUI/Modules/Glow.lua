@@ -529,6 +529,12 @@ local function _Resolve(f)
         end
     end
 
+    -- Glows sit up to 7 levels above the icon (GlowFX); keep its stack text on top.
+    local textLayer = f.stack and f.stack.GetParent and f.stack:GetParent()
+    if next(applied) and textLayer and textLayer ~= f then
+        textLayer:SetFrameLevel(math.max(textLayer:GetFrameLevel(), (f:GetFrameLevel() or 1) + 8))
+    end
+
     if next(applied) == nil then
         local la = _lastApplied[f]
         if la and la.intent ~= "(cleared)" then

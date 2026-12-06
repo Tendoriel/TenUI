@@ -187,6 +187,8 @@ local function makeRegions(button, isBar, clipArt)
     regions.effects:SetAllPoints(button)
     regions.effects:SetFrameLevel((regions.bar or textParent):GetFrameLevel() + 2)
     regions.effects:EnableMouse(false)
+    -- Borders and glows live on effects (the stack glow reaches effects + 10); keep stacks and timer above them.
+    if textParent ~= button then textParent:SetFrameLevel(regions.effects:GetFrameLevel() + 11) end
     regions.pandemic = regions.effects:CreateTexture(nil, "OVERLAY")
     if isBar then
         regions.pandemic:SetAllPoints(button)

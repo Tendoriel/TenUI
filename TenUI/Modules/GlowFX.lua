@@ -257,6 +257,11 @@ function GlowFX:Start(target, styleName, opts)
     end
     if not trigger then c:SetParent(f) end
     c:SetFrameLevel((f:GetFrameLevel() or 1) + 7)
+    -- Keep the icon's stack text above the effect.
+    local textLayer = f.stack and f.stack.GetParent and f.stack:GetParent()
+    if textLayer and textLayer ~= f and textLayer:GetFrameLevel() <= c:GetFrameLevel() then
+        textLayer:SetFrameLevel(c:GetFrameLevel() + 1)
+    end
     c:ClearAllPoints()
     local width, height
     if trigger then
