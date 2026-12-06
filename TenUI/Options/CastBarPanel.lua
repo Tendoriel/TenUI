@@ -49,12 +49,6 @@ local function applyOptions()
     end
 end
 
--- Module switches shown by the setup wizard reuse the panel's own getters.
-ns.SetupToggles = ns.SetupToggles or {}
-table.insert(ns.SetupToggles, { order = 2, label = "Cast bar", tip = "Your cast bar with spell name, timer and interrupt colors.",
-    get = function() return getCBProfile().enabled ~= false end,
-    set = function(v) getCBProfile().enabled = v applyOptions() end })
-
 local PREVIEW_REGION_H  = 40
 local PREVIEW_STRIP_H   = 12
 local PREVIEW_BLOCK_H   = ns.UI.Theme.spacing.previewH

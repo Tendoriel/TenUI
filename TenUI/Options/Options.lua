@@ -511,6 +511,11 @@ function Options:AddCooldownNotice(parent, rows)
         rows[#rows + 1] = ns.UI.CreateHelpText(parent,
             "Blizzard Cooldown Manager is off. Enable it in Options > Gameplay > Gameplay Enhancements to sync tracked spells and auras.")
     end
+    local hide = ns.UI.CreateCheckBox(parent, "Hide Blizzard's Cooldown Manager frames",
+        function() return ns.db.hideBlizzardCDM == true end,
+        function(v) ns.db.hideBlizzardCDM = v or nil; ns:ApplyBlizzardCDMVisibility() end)
+    hide.tip = "TenUI shows these cooldowns, buffs and bars itself. Edit Mode still shows Blizzard's frames."
+    rows[#rows + 1] = hide
     local found = self:GetCDMConflicts()
     if #found > 0 then
         rows[#rows + 1] = ns.UI.CreateHelpText(parent, ("|cffffb347Also styling the Cooldown Manager: %s.|r "
@@ -917,11 +922,6 @@ local function getTooltipControl()
     return p.modules.General.tooltipControl
 end
 
-ns.SetupToggles = ns.SetupToggles or {}
-table.insert(ns.SetupToggles, { order = 6, label = "Tooltip IDs", tip = "Show spell and item IDs on tooltips.",
-    get = function() return getTooltipControl().enabled == true end,
-    set = function(v) getTooltipControl().enabled = v end })
-
 local function buildGeneralPage(sc)
     local C = ns.UI
     if not C then return end
@@ -1000,7 +1000,7 @@ local function buildGeneralPage(sc)
                         if type(value) == "table" then reset(value)
                         elseif field == "font" or field == "fontKey" or field == "keybindFont" then t[field] = "default"
                         elseif field == "fontFlags" or (field == "flags" and type(value) == "string") then t[field] = "GLOBAL"
-                        elseif (field == "texture" or field == "barTexture") and type(value) == "string" then t[field] = "default" end
+                        elseif (field == "texture" or field == "barTexture" or field == "primaryTexture" or field == "secondaryTexture") and type(value) == "string" then t[field] = "default" end
                     end
                 end
                 local p = ns:GetProfile()

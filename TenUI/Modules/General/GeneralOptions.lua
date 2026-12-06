@@ -111,13 +111,30 @@ local function getTR()
     return g.talentReminder
 end
 
-ns.SetupToggles = ns.SetupToggles or {}
-table.insert(ns.SetupToggles, { order = 4, label = "Combat alerts", tip = "Text alert when you enter or leave combat.",
-    get = function() return getCA().enabled == true end,
-    set = function(v) getCA().enabled = v applyCA() end })
-table.insert(ns.SetupToggles, { order = 5, label = "Talent reminder", tip = "Warns when your talents do not match the build saved for a dungeon or raid.",
-    get = function() return getTR().enabled == true end,
-    set = function(v) getTR().enabled = v end })
+-- Quick Setup's Class Reminders step.
+ns.SetupFeatures = ns.SetupFeatures or {}
+ns.SetupFeatures.classReminders = {
+    page = "qolReminders",
+    intro = "Icons near your character when class upkeep is missing: buffs, pets, poisons, shields and similar. "
+        .. "They show out of combat only.",
+    enable = { label = "Show class reminders",
+        get = function() return getCR().enabled == true end,
+        set = function(v) getCR().enabled = v applyCR() end },
+    onOpen = function()
+        local ui = ns.GetUIState and ns:GetUIState()
+        if ui then
+            ui.lastOptionsSub = ui.lastOptionsSub or {}
+            ui.lastOptionsSub.qolReminders = "classReminders"
+        end
+    end,
+    preview = function(block, open)
+        ns.UI.SkinPreview(block)
+        local render = ns.ClassReminders:CreateOptionsPreview(block, open)
+        local none = ns.UI.Text(block, ns.UI.Fonts.small, ns.UI.Theme.color.textDim, "Your class has no reminders.")
+        none:SetPoint("CENTER")
+        return function() none:SetShown(render(getCR()) == 0) end
+    end,
+}
 
 local QOL_TABS = {
     { key = "combatAlerts",   label = "Combat Alerts" },

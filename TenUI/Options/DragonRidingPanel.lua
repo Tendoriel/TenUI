@@ -53,10 +53,21 @@ local function rebuild()
     refreshPreview()
 end
 
-ns.SetupToggles = ns.SetupToggles or {}
-table.insert(ns.SetupToggles, { order = 3, label = "Skyriding HUD", tip = "Speed and charges while skyriding.",
-    get = function() return getField("enabled") ~= false end,
-    set = function(v) setField("enabled", v) rebuild() end })
+-- Quick Setup's Skyriding step.
+ns.SetupFeatures = ns.SetupFeatures or {}
+ns.SetupFeatures.skyriding = {
+    page = "dragonriding",
+    intro = "Speed, vigor charges, Second Wind and Whirling Surge near your character while you skyride. "
+        .. "It hides the rest of the time.",
+    enable = { label = "Show the Skyriding HUD",
+        get = function() return getField("enabled") ~= false end,
+        set = function(v) setField("enabled", v) rebuild() end },
+    preview = function(block)
+        ns.UI.SkinPreview(block)
+        local view = ns.DragonRiding:CreatePreview(block)
+        return function() pcall(view.RefreshPreview, view) end
+    end,
+}
 
 local function redraw()
     if ns.dragonRidingRedraw then ns.dragonRidingRedraw() end

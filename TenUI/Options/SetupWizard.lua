@@ -120,7 +120,8 @@ local function starterPlan(role, preset)
     return plan
 end
 
-local function applyStarter(plan, role, hidePrimary)
+-- Keys of the cooldowns already on the HUD, so the preset only adds what is missing.
+local function displayedKeys()
     local displayed = {}
     for _, row in pairs(ns.Bars:GetCurrentRows()) do
         for _, list in ipairs({ row.displayed or {}, row.rows2 and row.rows2.displayed or {} }) do
@@ -130,6 +131,16 @@ local function applyStarter(plan, role, hidePrimary)
             end
         end
     end
+    return displayed
+end
+
+local function auraPinned(settings, e)
+    local a = settings[e.stableEntryID]
+    return a and (a.enabled == false or a.displayTarget ~= nil)
+end
+
+local function applyStarter(plan, role, hidePrimary)
+    local displayed = displayedKeys()
     local spells, auras, backedUp = 0, 0, false
     local function backupBeforeChange()
         if not backedUp then ns:BackupProfile(); backedUp = true end
@@ -151,9 +162,9 @@ local function applyStarter(plan, role, hidePrimary)
     local settings = ns:GetProfile().auras
     for _, row in ipairs({"TrackedIcon", "TrackedBars"}) do
         for _, e in ipairs(plan[row]) do
-            local a = settings[e.stableEntryID] or {}
-            if a.enabled ~= false and a.displayTarget == nil then
+            if not auraPinned(settings, e) then
                 backupBeforeChange()
+                local a = settings[e.stableEntryID] or {}
                 a.displayTarget = row == "TrackedBars" and "bar" or "icon"
                 if not settings[e.stableEntryID] and not ns.Auras:GetAuraGlowSettings(e.stableEntryID, e.spellID, role.glow) then
                     a.glow = { [role.glow] = { mode = "on" } }
@@ -201,11 +212,12 @@ end
 
 local function close() if frame then frame:Hide() end end
 
-local function openSettings(key)
+-- Open a TenUI settings page; closing settings brings the wizard back on the same step.
+local function openSettings(feature)
     if InCombatLockdown() then return err("settings are unavailable in combat.") end
+    if feature.onOpen then feature.onOpen() end
     ns.Options:Open()
-    if key == "TrackedIcon" or key == "TrackedBars" then ns.AuraPanel:OpenList(key)
-    else ns.Options:SelectPage(key) end
+    ns.Options:SelectPage(feature.page)
     if not Wizard.returnHook then
         TenUIOptionsFrame:HookScript("OnHide", function()
             if Wizard.returnToStep then
@@ -219,120 +231,85 @@ local function openSettings(key)
     frame:Hide()
 end
 
-local function layoutManager()
-    local settings = CooldownViewerSettings
-    local manager = settings and settings.GetLayoutManager and settings:GetLayoutManager()
-    if manager and manager:IsLoaded() then return manager end
-end
+local PREVIEW_GROUPS = { {"EssentialCooldowns", "Essential"}, {"DefensiveCooldowns", "Defensive"},
+    {"UtilityCooldowns", "Utility"}, {"TrackedIcon", "Tracked icons"}, {"TrackedBars", "Tracked bars"} }
+local ICON, ICON_GAP, MAX_ICONS = 20, 3, 18
 
--- Blizzard tags each saved layout with classID * 10 + specialization index.
-local function specTag()
-    local _, _, classID = UnitClass("player")
-    local api = C_SpecializationInfo or {}
-    local index = (api.GetSpecialization or GetSpecialization)()
-    return classID and index and classID * 10 + index
-end
-
--- Layouts the player saved or imported (their own, a guide's string, an installer such as Naowh's).
-local function fillLayouts(values)
-    wipe(values)
-    local manager, tag = layoutManager(), specTag()
-    local className = UnitClass("player")
-    local _, specName = activeSpec()
-    local seen = {}
-    for id, layout in pairs(manager and manager.layouts or {}) do
-        if layout.classAndSpecTag == tag then
-            -- Show "Class Spec" instead of whatever source prefix the layout was saved with.
-            local label = layout.layoutName or layout.name or ("Layout " .. id)
-            if specName and label:find(specName, 1, true) then label = className .. " " .. specName end
-            if seen[label] then label = label .. " #" .. id end
-            seen[label] = true
-            values[#values + 1] = { key = id, label = label }
+-- Icons of everything the preset adds, one row per HUD row; dimmed ones are already on the HUD.
+local function presetPreview(page, anchor)
+    local box = CreateFrame("Frame", nil, page)
+    UI.SkinPreview(box)
+    box:SetSize(CONTENT_W, 12 + #PREVIEW_GROUPS * (ICON + 4))
+    box:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -12)
+    local rows = {}
+    for i, group in ipairs(PREVIEW_GROUPS) do
+        local y = -8 - (i - 1) * (ICON + 4)
+        local label = UI.Text(box, UI.Fonts.small, col.textDim, group[2])
+        label:SetPoint("TOPLEFT", 10, y - 4)
+        local row = { icons = {}, note = UI.Text(box, UI.Fonts.small, col.textFaint, "") }
+        for n = 1, MAX_ICONS do
+            local icon = CreateFrame("Frame", nil, box)
+            icon:SetSize(ICON, ICON)
+            icon:SetPoint("TOPLEFT", 100 + (n - 1) * (ICON + ICON_GAP), y)
+            icon.tex = icon:CreateTexture(nil, "ARTWORK")
+            icon.tex:SetAllPoints()
+            icon.tex:SetTexCoord(.08, .92, .08, .92)
+            icon:EnableMouse(true)
+            icon:SetScript("OnEnter", function(self)
+                if not self.spellID then return end
+                GameTooltip:SetOwner(self, "ANCHOR_TOP")
+                GameTooltip:SetSpellByID(self.spellID)
+                if self.added then GameTooltip:AddLine("Already on your HUD", .6, .6, .6) end
+                GameTooltip:Show()
+            end)
+            icon:SetScript("OnLeave", function() GameTooltip:Hide() end)
+            row.icons[n] = icon
+        end
+        rows[group[1]] = row
+    end
+    function box.Fill(plan)
+        local displayed = plan and displayedKeys() or {}
+        local settings = plan and ns:GetProfile().auras or {}
+        for _, group in ipairs(PREVIEW_GROUPS) do
+            local row, entries = rows[group[1]], plan and plan[group[1]] or {}
+            for n, icon in ipairs(row.icons) do
+                local e = entries[n]
+                local id = e and (e.spellID or e.id)
+                icon.spellID = id
+                icon.added = e and (e.type == "spell" and displayed[ns.Bars.EntryKey(e)] or e.stableEntryID and auraPinned(settings, e)) or false
+                icon.tex:SetTexture(e and (e.icon or C_Spell.GetSpellTexture(id)) or nil)
+                icon.tex:SetDesaturated(icon.added)
+                icon:SetAlpha(icon.added and .35 or 1)
+                icon:SetShown(e ~= nil)
+            end
+            row.note:ClearAllPoints()
+            if #entries == 0 then
+                row.note:SetPoint("LEFT", row.icons[1], "LEFT", 0, 0)
+                row.note:SetText("none")
+            else
+                row.note:SetPoint("LEFT", row.icons[math.min(#entries, MAX_ICONS)], "RIGHT", 6, 0)
+                row.note:SetText(#entries > MAX_ICONS and ("+%d"):format(#entries - MAX_ICONS) or "")
+            end
         end
     end
-    table.sort(values, function(a, b) return a.key < b.key end)
-    if #values == 0 then
-        values[1] = { key = "none", label = manager and "Blizzard default" or "Cooldown Manager is off" }
-    end
-end
-
-local function importLayout(text)
-    text = strtrim(text or "")
-    if InCombatLockdown() then return err("import layouts out of combat.") end
-    local manager = layoutManager()
-    if not manager then return err("turn on the Cooldown Manager first.") end
-    if text == "" then return err("paste a Cooldown Manager layout string first.") end
-    local ok, ids = pcall(manager.CreateLayoutsFromSerializedData, manager, text)
-    if not ok or type(ids) ~= "table" or #ids == 0 then return err("this is not a Cooldown Manager layout string.") end
-    local tag = specTag()
-    for _, id in ipairs(ids) do
-        if manager.layouts[id] and manager.layouts[id].classAndSpecTag == tag then
-            manager:SetActiveLayoutByID(id)
-            break
-        end
-    end
-    manager:SaveLayouts()
-    return #ids
+    return box
 end
 
 steps[1] = { title = "Spec preset", build = function(page)
     local spec = para(page, "", page.head, 12, UI.Fonts.title, col.textBright)
-    local intro = para(page, "Start from a Cooldown Manager layout saved for this spec, or paste one. "
-        .. "TenUI adds its preset for this spec: main, defensive and utility cooldowns plus key buffs. "
-        .. "Trinkets keep their own row; fine-tune everything in the next step.", spec, 6)
-    local layoutValues = {}
-    local layout = UI.CreateDropdownLikeList(page, "Cooldown Manager layout", layoutValues, function()
-        local manager = layoutManager()
-        return manager and manager:GetActiveLayoutID() or layoutValues[1].key
-    end, function(id)
-        local manager = layoutManager()
-        if id == "none" or not manager then return end
-        if InCombatLockdown() then return err("change layouts out of combat.") end
-        manager:SetActiveLayoutByID(id)
-        manager:SaveLayouts()
-        C_Timer.After(.2, function() if current == 1 and frame:IsShown() then page.Refresh() end end)
-    end)
-    layout:SetWidth(CONTENT_W)
-    layout:SetPoint("TOPLEFT", intro, "BOTTOMLEFT", 0, -12)
-    layout.btn:SetWidth(CONTENT_W - 210)
-    layout.label:SetPoint("RIGHT", layout, "RIGHT", -(CONTENT_W - 196), 0)
-    local paste = CreateFrame("EditBox", nil, page)
-    paste:SetAutoFocus(false)
-    paste:SetSize(CONTENT_W - 136, 24)
-    paste:SetPoint("TOPLEFT", layout, "BOTTOMLEFT", 0, -8)
-    paste:SetFontObject(UI.Fonts.value)
-    paste:SetTextColor(unpack(col.textBright))
-    paste:SetTextInsets(8, 8, 0, 0)
-    UI.Rect(paste, "BACKGROUND", col.input):SetAllPoints()
-    UI.Border(paste, col.lineSoft)
-    local hint = UI.Text(paste, UI.Fonts.value, col.textFaint, "Paste a layout string to import it")
-    hint:SetPoint("LEFT", 8, 0)
-    paste:SetScript("OnTextChanged", function(self) hint:SetShown(self:GetText() == "") end)
-    paste:SetScript("OnEscapePressed", paste.ClearFocus)
-    local function runImport()
-        local count = importLayout(paste:GetText())
-        if not count then return end
-        paste:SetText("")
-        paste:ClearFocus()
-        page.Refresh()
-        page.imported:SetText(("Imported %d layout%s."):format(count, count == 1 and "" or "s"))
-    end
-    paste:SetScript("OnEnterPressed", runImport)
-    local import = UI.CreateCompactButton(page, "Import layout", runImport, 128)
-    import:SetPoint("LEFT", paste, "RIGHT", 8, 0)
-    page.imported = para(page, "", paste, 6, UI.Fonts.small)
-    local heading = para(page, "STARTER HUD", page.imported, 14, UI.Fonts.section, col.accent)
-    local list = para(page, "", heading, 8)
-    local result
-    local selectedSpec, selectedRole, selectedProfile, plan
-    local offerPrimary, hidePrimary = false, false
+    local intro = para(page, "TenUI adds its preset for this spec: main, defensive and utility cooldowns plus key buffs. "
+        .. "Dimmed icons are already on your HUD. Blizzard's Cooldown Manager is turned on for TenUI to read, "
+        .. "and its own frames stay hidden.", spec, 6)
+    local preview = presetPreview(page, intro)
+    local selectedSpec, selectedRole, selectedProfile, plan, result
+    local offerPrimary, hidePrimary, pendingAuras = false, false, false
     local primary = UI.CreateCheckBox(page, "Hide the Mana bar: this spec does not spend Mana",
         function() return hidePrimary end, function(v) hidePrimary = v end)
     primary:SetWidth(CONTENT_W)
-    primary:SetPoint("TOPLEFT", list, "BOTTOMLEFT", 0, -10)
+    primary:SetPoint("TOPLEFT", preview, "BOTTOMLEFT", 0, -10)
     primary.tip = "Turns off the primary resource bar for this specialization. Turn it back on in Resources."
     local apply
-    apply = UI.CreatePrimaryButton(page, "Add to my HUD", function()
+    apply = UI.CreatePrimaryButton(page, "Add preset", function()
         if InCombatLockdown() then return err("apply the preset out of combat.") end
         if selectedSpec ~= activeSpec() or selectedProfile ~= ns:GetProfile() then
             page.Refresh()
@@ -341,43 +318,45 @@ steps[1] = { title = "Spec preset", build = function(page)
         if not plan or ns.Bars._currentScopeKey ~= ns.Bars:GetCurrentScopeKey() then
             return err("wait for the specialization to finish loading.")
         end
+        -- The aura catalog arrives once the Cooldown Manager loads; pin its buffs then.
+        pendingAuras = C_CVar.GetCVarBool("cooldownViewerEnabled") == false
+        if pendingAuras then C_CVar.SetCVar("cooldownViewerEnabled", "1") end
+        ns.db.hideBlizzardCDM = true
+        ns:ApplyBlizzardCDMVisibility()
         local spells, auras, hidden = applyStarter(plan, selectedRole, offerPrimary and hidePrimary)
+        preview.Fill(plan)
         apply:Disable()
-        result:SetText(("Added %d cooldowns and pinned %d auras.%s"):format(spells, auras, hidden and " Mana bar hidden." or ""))
+        result:SetText(("Added %d cooldowns and pinned %d auras.%s Blizzard's Cooldown Manager frames are hidden.")
+            :format(spells, auras, hidden and " Mana bar hidden." or ""))
     end, 150)
     result = para(page, "", apply, 10)
     page.Refresh = function()
         local id, name, _, _, roleKey = activeSpec()
         local role = ROLE[roleKey]
         selectedSpec, selectedRole, selectedProfile, plan = id, role, ns:GetProfile(), nil
-        fillLayouts(layoutValues)
-        layout.Refresh()
-        result:SetText("")
         apply:Disable()
         offerPrimary, hidePrimary = false, false
         primary:Hide()
         apply:ClearAllPoints()
-        apply:SetPoint("TOPLEFT", list, "BOTTOMLEFT", 0, -14)
+        apply:SetPoint("TOPLEFT", preview, "BOTTOMLEFT", 0, -14)
         spec:SetText(role and (name .. "  /  " .. role.label) or "Choose an in-game specialization first.")
         if not role or InCombatLockdown() or not ns.Bars.profileRef or not ns.Auras.profileRef then
-            list:SetText("The starter list requires an active specialization and an enabled HUD outside combat.")
+            preview.Fill(nil)
+            result:SetText("The preset requires an active specialization and an enabled HUD outside combat.")
             return
         end
         local preset = ns.SpecPresets and ns.SpecPresets[id]
         plan = starterPlan(role, preset)
-        local lines, count = {}, 0
-        for _, group in ipairs({{"EssentialCooldowns","Essential"}, {"DefensiveCooldowns","Defensive"}, {"UtilityCooldowns","Utility"}, {"TrackedIcon","Tracked Icons"}, {"TrackedBars","Tracked Bars"}}) do
-            local entries, names = plan[group[1]], {}
-            for i = 1, math.min(#entries, 8) do
-                local e = entries[i]
-                names[i] = e.displayName or e.label or (e.id and C_Spell.GetSpellName(e.id)) or tostring(e.spellID or e.id)
-            end
-            count = count + #entries
-            local text = #names > 0 and table.concat(names, ", ") or "—"
-            if #entries > #names then text = text .. (" +%d more"):format(#entries - #names) end
-            lines[#lines+1] = group[2] .. ":  " .. text
+        if pendingAuras then
+            pendingAuras = false
+            local _, auras = applyStarter(plan, role, false)
+            if auras > 0 then result:SetText(("Pinned %d more auras from the Cooldown Manager."):format(auras)) end
+        else
+            result:SetText("")
         end
-        list:SetText(table.concat(lines, "\n"))
+        preview.Fill(plan)
+        local count = 0
+        for _, group in ipairs(PREVIEW_GROUPS) do count = count + #plan[group[1]] end
         offerPrimary = preset and preset.hidePrimary and ns.IsActiveSpecPrimaryEnabled and ns.IsActiveSpecPrimaryEnabled() or false
         hidePrimary = offerPrimary
         if offerPrimary then
@@ -390,68 +369,55 @@ steps[1] = { title = "Spec preset", build = function(page)
     end
 end }
 
-steps[2] = { title = "Cooldown Manager", build = function(page)
-    local status = para(page, "", page.head, 10)
-    local enable = UI.CreatePrimaryButton(page, "Turn on Cooldown Manager", function()
-        if InCombatLockdown() then return err("turn it on out of combat.") end
-        C_CVar.SetCVar("cooldownViewerEnabled", "1")
-        page.Refresh()
-    end, 210)
-    enable:SetPoint("TOPLEFT", status, "BOTTOMLEFT", 0, -10)
-    local intro = para(page, "Fine-tune the preset in TenUI's lists. Close settings to return here.", status, 14)
-    local prev = intro
-    for n, item in ipairs({{"Cooldowns", "cdmbars"}, {"Tracked Icons", "TrackedIcon"}, {"Tracked Bars", "TrackedBars"}}) do
-        local key = item[2]
-        local button = UI.CreateCompactButton(page, item[1], function() openSettings(key) end, 150)
-        if n == 1 then button:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, -12)
-        else button:SetPoint("LEFT", prev, "RIGHT", 8, 0) end
-        prev = button
-    end
-    page.Refresh = function()
-        local on = C_CVar.GetCVarBool("cooldownViewerEnabled") ~= false
-        status:SetText(on and "Blizzard's Cooldown Manager is on. TenUI styles its cooldowns, buffs and bars."
-            or "Blizzard's Cooldown Manager is off. TenUI needs it to show cooldowns and tracked auras.")
-        enable:SetShown(not on)
-        intro:ClearAllPoints()
-        intro:SetPoint("TOPLEFT", on and status or enable, "BOTTOMLEFT", 0, -14)
-    end
-end }
+-- A module step: its switches over a live preview, as registered in ns.SetupFeatures by the module's panel.
+local function featureStep(title, key)
+    return { title = title, build = function(page)
+        local feature = ns.SetupFeatures and ns.SetupFeatures[key]
+        if not feature then
+            para(page, "This part of TenUI is not loaded.", page.head, 10)
+            return
+        end
+        local intro = para(page, feature.intro, page.head, 10)
+        local slot = CreateFrame("Frame", nil, page)
+        slot:SetSize(CONTENT_W, UI.Theme.spacing.previewH)
+        slot:SetPoint("TOPLEFT", intro, "BOTTOMLEFT", 0, -12)
+        local box, refresh, builtSpec
+        local function buildPreview()
+            if box then box:Hide() end
+            box = CreateFrame("Frame", nil, slot)
+            box:SetPoint("TOPLEFT")
+            box:SetSize(CONTENT_W, UI.Theme.spacing.previewH)
+            local ok, fn = pcall(feature.preview, box, function() openSettings(feature) end)
+            refresh, builtSpec = ok and fn or nil, activeSpec()
+        end
+        buildPreview()
+        local items, rows, prev = {}, {}, slot
+        if feature.enable then items[1] = feature.enable end
+        for _, item in ipairs(feature.checks or {}) do items[#items + 1] = item end
+        for i, item in ipairs(items) do
+            local row = UI.CreateCheckBox(page, item.label, item.get, function(v)
+                item.set(v)
+                page.Refresh()
+            end)
+            row:SetWidth(CONTENT_W)
+            row.tip = item.tip
+            row:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, i == 1 and -12 or -4)
+            prev, rows[i] = row, row
+        end
+        UI.CreateCompactButton(page, "More settings", function() openSettings(feature) end, 140)
+            :SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, -14)
+        page.Refresh = function()
+            if activeSpec() ~= builtSpec then buildPreview() end
+            for _, row in ipairs(rows) do row.Refresh() end
+            if refresh then pcall(refresh) end
+            if feature.enable then box:SetAlpha(feature.enable.get() and 1 or .4) end
+        end
+    end }
+end
 
-steps[3] = { title = "Modules", build = function(page)
-    local intro = para(page, "Turn on the parts you want. Everything here can be changed later in /tenui.", page.head, 10)
-    local list, rows, prev = {}, {}, intro
-    for _, e in ipairs(ns.SetupToggles or {}) do list[#list + 1] = e end
-    table.sort(list, function(a, b) return a.order < b.order end)
-    for _, e in ipairs(list) do
-        local row = UI.CreateCheckBox(page, e.label, e.get, e.set)
-        row:SetWidth(320)
-        row.tip = e.tip
-        row:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, prev == intro and -14 or -4)
-        prev, rows[#rows + 1] = row, row
-    end
-    page.Refresh = function() for _, row in ipairs(rows) do row.Refresh() end end
-end }
-
-steps[4] = { title = "Tracking", build = function(page)
-    local intro = para(page, "Choose which aura displays appear on your HUD.", page.head, 10)
-    local prev = intro
-    local rows = {}
-    for _, item in ipairs({{"Tracked Icons", "icons"}, {"Tracked Bars", "bars"}}) do
-        local key = item[2]
-        local row = UI.CreateCheckBox(page, item[1], function() return ns.Auras:IsDisplayEnabled(key) end,
-            function(v) ns.Auras:SetDisplayEnabled(key, v) end)
-        row:SetWidth(300)
-        row:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, -8)
-        prev, rows[#rows+1] = row, row
-    end
-    local profile = UI.CreateCompactButton(page, "Choose profile", function() openSettings("profiles") end, 160)
-    profile:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, -16)
-    local active = para(page, "", profile, 6)
-    page.Refresh = function()
-        for _, row in ipairs(rows) do row.Refresh() end
-        active:SetText("Active profile: " .. ns:GetProfileKey())
-    end
-end }
+steps[2] = featureStep("Class reminders", "classReminders")
+steps[3] = featureStep("Resource bar", "resources")
+steps[4] = featureStep("Skyriding", "skyriding")
 
 steps[5] = { title = "Placement", build = function(page)
     local intro = para(page, "Frames start in set spots around your character. "
@@ -573,14 +539,16 @@ end
 ns:RegisterEvent("PLAYER_ENTERING_WORLD", firstRun)
 ns:RegisterEvent("PLAYER_REGEN_ENABLED", firstRun)
 local refreshPending = false
-local function refreshPreset()
-    if refreshPending or not (frame and frame:IsShown() and current == 1) then return end
+-- Spec, combat and Cooldown Manager changes reshape the open step's preset and previews.
+local function refreshStep()
+    if refreshPending or not (frame and frame:IsShown() and current) then return end
     refreshPending = true
     C_Timer.After(0, function()
         refreshPending = false
-        if frame:IsShown() and current == 1 then pages[1].Refresh() end
+        local page = frame:IsShown() and pages[current]
+        if page and page.Refresh then page.Refresh() end
     end)
 end
-ns:RegisterEvent("PLAYER_SPECIALIZATION_CHANGED", refreshPreset)
-ns:RegisterEvent("COOLDOWN_VIEWER_DATA_LOADED", refreshPreset)
-ns:RegisterEvent("PLAYER_REGEN_ENABLED", refreshPreset)
+ns:RegisterEvent("PLAYER_SPECIALIZATION_CHANGED", refreshStep)
+ns:RegisterEvent("COOLDOWN_VIEWER_DATA_LOADED", refreshStep)
+ns:RegisterEvent("PLAYER_REGEN_ENABLED", refreshStep)

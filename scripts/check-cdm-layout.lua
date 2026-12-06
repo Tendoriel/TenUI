@@ -17,7 +17,7 @@ local function forbiddenCall() calls=calls+1 error("unexpected Blizzard layout c
 CooldownViewerSettings = {GetDataProvider=forbiddenCall, dataProvider={
     GetDisplayData=forbiddenCall, IsDirty=forbiddenCall, displayDataDirty=true,
     layoutManager={GetActiveLayout=forbiddenCall, activeLayoutID=4, layouts={[4]=layout}}}}
-local ns = {GetLiveSpecID=function() return spec end}
+local ns = {GetLiveSpecID=function() return spec end, RegisterEvent=function() end}
 assert(loadfile("TenUI/Core/CDMLayout.lua"))("TenUI", ns)
 local result, fresh = ns:ReadCooldownLayout()
 assert(fresh and result.configured[0][1]==11 and result.configured[3][1]==13 and result.byID[12].category==-1)
@@ -66,4 +66,26 @@ local function child(index, blocked) return {layoutIndex=index, IsForbidden=func
 local first, second, decoration, restricted = child(1), child(2), child(nil), child(3,true)
 local frames=ns.GetCooldownViewerFrames({GetChildren=function() return second,decoration,first,restricted end})
 assert(#frames==2 and frames[1]==first and frames[2]==second)
-print("PASS read-only CDM layouts, restrictions, spec change, hidden entries and unassigned viewer slots")
+-- Blizzard's viewers stay hidden outside Edit Mode while hideBlizzardCDM is on.
+function hooksecurefunc(t, name, hook)
+    local original = t[name]
+    t[name] = function(self, ...) original(self, ...); hook(self) end
+end
+local editing, updates = false, 0
+local viewer = {shown=true, scripts={}, GetObjectType=function() return "Frame" end}
+function viewer:IsShown() return self.shown end
+function viewer:HideBase() self.shown = false end
+function viewer:IsEditing() return editing end
+function viewer:UpdateShownState() updates = updates + 1; self.shown = true; if self.shown then for _, fn in ipairs(self.scripts) do fn(self) end end end
+function viewer:HookScript(_, fn) table.insert(self.scripts, fn) end
+EssentialCooldownViewer = viewer
+ns.db = {}
+ns:ApplyBlizzardCDMVisibility(); assert(viewer.shown and updates == 0)
+ns.db.hideBlizzardCDM = true
+ns:ApplyBlizzardCDMVisibility(); assert(not viewer.shown)
+viewer:UpdateShownState(); assert(not viewer.shown)
+editing = true; viewer:UpdateShownState(); assert(viewer.shown)
+editing = false; viewer:UpdateShownState(); assert(not viewer.shown)
+ns.db.hideBlizzardCDM = nil
+ns:ApplyBlizzardCDMVisibility(); assert(viewer.shown)
+print("PASS read-only CDM layouts, restrictions, spec change, hidden entries, unassigned viewer slots and hidden Blizzard viewers")

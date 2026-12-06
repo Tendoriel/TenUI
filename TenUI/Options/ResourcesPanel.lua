@@ -67,17 +67,17 @@ local function getActiveSpecColorEntry()
     return nil
 end
 
-ns.SetupToggles = ns.SetupToggles or {}
-table.insert(ns.SetupToggles, { order = 1, label = "Resource bars", tip = "Mana, rage, energy and your class resource for the current spec.",
-    get = function()
-        local entry = getActiveSpecColorEntry()
-        return not (entry and entry.primaryEnabled == false)
-    end,
-    set = function(v)
-        local entry = getActiveSpecColorEntry()
-        if entry then entry.primaryEnabled, entry.secondaryEnabled = v, v end
-        applyOptions()
-    end })
+-- Textures are stored per spec, next to the spec's colors.
+local function resTexture(rp, which)
+    local D = ns.Resources_Display
+    return D and D.resolveTexture and D.resolveTexture(rp, which) or (rp[which] or {}).texture
+end
+
+local function setResTexture(which, v)
+    local entry = getActiveSpecColorEntry()
+    if entry then entry[which .. "Texture"] = v else getResProfile()[which].texture = v end
+    applyOptions()
+end
 
 -- Quick Setup presets offer to hide the primary bar for specs that never spend it.
 function ns.IsActiveSpecPrimaryEnabled()
@@ -96,6 +96,7 @@ end
 local PREVIEW_FILL_PCT   = 65
 local PREVIEW_ANIM_PERIOD = 7
 local PREVIEW_TOP_PAD    = 24
+local PREVIEW_COST_PCT   = 18
 
 local VALID_PREVIEW_ANCHORS = {
     CENTER = true, TOP = true, BOTTOM = true, LEFT = true, RIGHT = true,
@@ -238,7 +239,7 @@ local function buildEmbeddedPreview(block)
         border      = true,
         leftText    = false,
         rightText   = true,
-        texture     = prim.texture,
+        texture     = resTexture(rp, "primary"),
         fontSize    = prim.fontSize or 12,
         fontFlags   = prim.fontFlags or "OUTLINE",
     })
@@ -280,6 +281,19 @@ local function buildEmbeddedPreview(block)
     end
     primHolder:SetScript("OnSizeChanged", layoutLines)
 
+    -- Cast prediction sample: the red spend ends at the fill, the green gain starts there.
+    local showSpend, showGain = false, false
+    local function predictionTexture(owner, r, g, b, a)
+        local t = owner:CreateTexture(nil, "OVERLAY", nil, -1)
+        t:SetColorTexture(r, g, b, a)
+        t:Hide()
+        return t
+    end
+    local primFill = primBar.frame:GetStatusBarTexture()
+    local spend = predictionTexture(primBar.frame, 0.96, 0.32, 0.24, 0.9)
+    spend:SetPoint("TOPRIGHT", primFill, "TOPRIGHT")
+    spend:SetPoint("BOTTOMRIGHT", primFill, "BOTTOMRIGHT")
+
     local sdesc = desc and desc.secondary
     local secHolder, secKind, secPips, secBarWidget, secCountFS
     if sdesc then
@@ -294,11 +308,15 @@ local function buildEmbeddedPreview(block)
                 bgColor     = { 0, 0, 0, 0.7 },
                 border      = true,
                 rightText   = true,
-                texture     = (rp.secondary or {}).texture,
+                texture     = resTexture(rp, "secondary"),
                 fontSize    = 11,
             })
             secBarWidget:SetMinMaxValues(0, 100)
             secBarWidget:SetValue(50)
+            local secFill = secBarWidget.frame:GetStatusBarTexture()
+            secHolder.gain = predictionTexture(secBarWidget.frame, 0.36, 0.90, 0.48, 0.9)
+            secHolder.gain:SetPoint("TOPLEFT", secFill, "TOPRIGHT")
+            secHolder.gain:SetPoint("BOTTOMLEFT", secFill, "BOTTOMRIGHT")
             secBarWidget:SetRightText(samplePowerText(rp.secondary and rp.secondary.valueFormat, 50, 100))
         else
             local n
@@ -334,6 +352,8 @@ local function buildEmbeddedPreview(block)
                 bRight:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 0)
                 bRight:SetWidth(1)
                 p.borderParts = { bTop, bBottom, bLeft, bRight }
+                p.gain = predictionTexture(p, 0.36, 0.90, 0.48, 0.6)
+                p.gain:SetAllPoints(p)
                 if secKind == "runes" then
                     local t = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
                     pcall(t.SetFont, t, "Fonts\\FRIZQT__.TTF", 10, "OUTLINE")
@@ -387,6 +407,9 @@ local function buildEmbeddedPreview(block)
 
     local function applyFillVisual()
         primBar:SetValue(fillPct)
+        local cost = math.min(PREVIEW_COST_PCT, fillPct)
+        spend:SetWidth(math_max(1, (primHolder:GetWidth() or 0) * cost / 100))
+        spend:SetShown(showSpend and cost >= 1)
         local hit = false
         if thEnabled then
             if thDir == "above" then
@@ -415,6 +438,7 @@ local function buildEmbeddedPreview(block)
         local filled = math_floor((fillPct / 100) * n + 0.5)
         for i = 1, n do
             secPips[i]:SetValue(i <= filled and 1 or 0)
+            secPips[i].gain:SetShown(showGain and i == filled + 1)
         end
     end
 
@@ -439,6 +463,7 @@ local function buildEmbeddedPreview(block)
         local sec2 = rp2.secondary or {}
         local entry = getActiveSpecColorEntry()
         local Ctl = ns.UI
+        showSpend, showGain = prim2.showManaCost == true, sec2.showPrediction == true
 
         local pEnabled = true
         if entry and type(entry.primaryEnabled) == "boolean" then
@@ -446,7 +471,7 @@ local function buildEmbeddedPreview(block)
         end
         primHolder:SetShown(pEnabled)
         if pEnabled then
-            primBar:SetTexture(prim2.texture)
+            primBar:SetTexture(resTexture(rp2, "primary"))
 
             if primBar.SetBackground then
                 local bgc = prim2.bgColor
@@ -538,7 +563,7 @@ local function buildEmbeddedPreview(block)
                     or "Fonts\\FRIZQT__.TTF"
                 local sbShow, sbColor, sgShow, sgColor = resolveSecStyle(rp2, secKind)
                 if secKind == "bar" and secBarWidget then
-                    secBarWidget:SetTexture(sec2.texture)
+                    secBarWidget:SetTexture(resTexture(rp2, "secondary"))
                     secBarWidget:SetColor(sc2[1] or 1, sc2[2] or 1, sc2[3] or 1, sc2[4] or 1)
                     if secBarWidget.SetBackground then
                         secBarWidget:SetBackground(sgShow,
@@ -561,10 +586,12 @@ local function buildEmbeddedPreview(block)
                         end
                     end
                     secBarWidget:SetRightText(stEnabled and samplePowerText(rp2.secondary and rp2.secondary.valueFormat, 50, 100) or "")
+                    secHolder.gain:SetWidth(math_max(1, (secHolder:GetWidth() or 0) * 0.2))
+                    secHolder.gain:SetShown(showGain)
                 elseif secPips then
-                    local texPath = sec2.texture
+                    local texPath = resTexture(rp2, "secondary")
                     if Widgets.resolveMedia then
-                        texPath = Widgets.resolveMedia("statusbar", sec2.texture,
+                        texPath = Widgets.resolveMedia("statusbar", texPath,
                             Widgets.DEFAULT_STATUSBAR)
                     end
                     local n = #secPips
@@ -642,8 +669,44 @@ local function buildEmbeddedPreview(block)
 
     block:SetHeight(UI.Theme.spacing.previewH)
     restyle()
-    _previewRefresh = restyle
+    return restyle
 end
+
+-- Quick Setup's Resource bar step: the cast prediction and threshold switches with this preview.
+ns.SetupFeatures = ns.SetupFeatures or {}
+ns.SetupFeatures.resources = {
+    page = "resources",
+    intro = "Cast prediction shades what the spell you are casting will spend (red) or generate (green). "
+        .. "Thresholds recolor the bar at a set amount and mark ability costs on it.",
+    preview = buildEmbeddedPreview,
+    checks = {
+        { label = "Show cast prediction on the primary bar",
+            get = function() return getResProfile().primary.showManaCost == true end,
+            set = function(v) getResProfile().primary.showManaCost = v and true or nil; applyOptions() end },
+        { label = "Show cast prediction on the secondary bar",
+            get = function() return getResProfile().secondary.showPrediction == true end,
+            set = function(v) getResProfile().secondary.showPrediction = v and true or nil; applyOptions() end },
+        { label = "Recolor the primary bar at a threshold",
+            tip = "Saved for this specialization. Pick the amount and color in Resources.",
+            get = function()
+                local entry = getActiveSpecColorEntry()
+                return entry and entry.thresholdEnabled == true or false
+            end,
+            set = function(v)
+                local entry = getActiveSpecColorEntry()
+                if entry then entry.thresholdEnabled = v end
+                applyOptions()
+            end },
+        { label = "Mark ability costs on the primary bar",
+            get = function() return (getResProfile().primary.thresholdLines or {}).enabled == true end,
+            set = function(v)
+                local primary = getResProfile().primary
+                primary.thresholdLines = primary.thresholdLines or {}
+                primary.thresholdLines.enabled = v
+                applyOptions()
+            end },
+    },
+}
 
 local function buildResourcesPage(sc)
     local C = ns.UI
@@ -666,6 +729,7 @@ local function buildResourcesPage(sc)
     do
         _previewRefresh = nil
         local ok, err = pcall(buildEmbeddedPreview, previewBlock)
+        if ok then _previewRefresh = err end
         if not ok then
             _previewRefresh = nil
             previewBlock:Hide()
@@ -773,14 +837,9 @@ local function buildResourcesPage(sc)
 
     children[#children + 1] = C.CreateStatusBarTextureDropdown(sc, "Primary Bar Texture",
         function()
-            local rp = getResProfile()
-            return rp.primary.texture or "Blizzard"
+            return resTexture(getResProfile(), "primary") or "Blizzard"
         end,
-        function(v)
-            local rp = getResProfile()
-            rp.primary.texture = v
-            applyOptions()
-        end
+        function(v) setResTexture("primary", v) end
     )
 
     children[#children + 1] = C.CreateCheckBox(sc, "Show Bar Background",
@@ -1140,14 +1199,9 @@ local function buildResourcesPage(sc)
 
     children[#children + 1] = C.CreateStatusBarTextureDropdown(sc, "Secondary Bar Texture",
         function()
-            local rp = getResProfile()
-            return rp.secondary.texture or "Blizzard"
+            return resTexture(getResProfile(), "secondary") or "Blizzard"
         end,
-        function(v)
-            local rp = getResProfile()
-            rp.secondary.texture = v
-            applyOptions()
-        end
+        function(v) setResTexture("secondary", v) end
     )
 
     children[#children + 1] = C.CreateSlider(sc, "Pip Spacing", 0, 10, 1,

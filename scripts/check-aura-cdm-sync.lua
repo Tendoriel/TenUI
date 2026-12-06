@@ -186,6 +186,7 @@ ns = {
 ns:RegisterAnchor({ name = "TrackedIcon" })
 ns:RegisterAnchor({ name = "TrackedBars" })
 
+ns.RegisterEvent = ns.RegisterEvent or function() end
 assert(loadfile("TenUI/Core/CDMLayout.lua"))("TenUI", ns)
 assert(loadfile("TenUI/Modules/AuraIdentity.lua"))("TenUI", ns)
 assert(loadfile("TenUI/Modules/AurasDiagnostics.lua"))("TenUI", ns)

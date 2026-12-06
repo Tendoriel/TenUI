@@ -163,3 +163,42 @@ function ns.GetCooldownViewerFrames(viewer)
     table.sort(frames, function(a, b) return a.layoutIndex < b.layoutIndex end)
     return frames
 end
+
+-- TenUI draws the Cooldown Manager itself. With hideBlizzardCDM, keep Blizzard's four
+-- viewers hidden outside Edit Mode, the same way its "Hidden" visibility setting does.
+local BLIZZARD_VIEWERS = { "EssentialCooldownViewer", "UtilityCooldownViewer", "BuffIconCooldownViewer", "BuffBarCooldownViewer" }
+local hookedViewers = {}
+
+local function viewerEditing(viewer)
+    if viewer.IsEditing and viewer:IsEditing() then return true end
+    local manager = EditModeManagerFrame
+    return manager and manager.IsEditModeActive and manager:IsEditModeActive() or false
+end
+
+local function enforceHidden(viewer)
+    if ns.db and ns.db.hideBlizzardCDM and viewer:IsShown() and not viewerEditing(viewer) then
+        (viewer.HideBase or viewer.Hide)(viewer)
+    end
+end
+
+function ns:ApplyBlizzardCDMVisibility()
+    for _, name in ipairs(BLIZZARD_VIEWERS) do
+        local viewer = _G[name]
+        if type(viewer) == "table" and viewer.GetObjectType then
+            if ns.db.hideBlizzardCDM and not hookedViewers[viewer] then
+                hookedViewers[viewer] = true
+                if viewer.UpdateShownState then hooksecurefunc(viewer, "UpdateShownState", enforceHidden) end
+                viewer:HookScript("OnShow", enforceHidden)
+            end
+            if ns.db.hideBlizzardCDM then enforceHidden(viewer)
+            elseif hookedViewers[viewer] and viewer.UpdateShownState then viewer:UpdateShownState() end
+        end
+    end
+end
+
+local function applyIfHidden()
+    if ns.db and ns.db.hideBlizzardCDM then ns:ApplyBlizzardCDMVisibility() end
+end
+ns:RegisterEvent("PLAYER_ENTERING_WORLD", applyIfHidden)
+-- Turning the Cooldown Manager on mid-session creates the viewers later.
+ns:RegisterEvent("COOLDOWN_VIEWER_DATA_LOADED", applyIfHidden)
